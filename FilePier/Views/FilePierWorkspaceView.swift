@@ -114,6 +114,7 @@ enum LocalDragItemCodec {
 
 struct FilePierWorkspaceView: View {
     @ObservedObject var state: FilePierWorkspaceState
+    @State private var showsQueueRestoration = false
 
     var body: some View {
         NavigationSplitView {
@@ -310,6 +311,17 @@ struct FilePierWorkspaceView: View {
                 Text(conflictResolutionMessage(for: request))
             }
         }
+        .onAppear {
+            if state.offerSavedTransferQueueRestoration() {
+                showsQueueRestoration = true
+            }
+        }
+        .alert("Restore Transfer Queue?", isPresented: $showsQueueRestoration) {
+            Button("Restore Queue", action: state.restoreSavedTransferQueue)
+            Button("Later", role: .cancel) {}
+        } message: {
+            Text("Restore the saved transfers from your last session? They will stay paused until you resume them.")
+        }
     }
 
     private var inspectorPane: some View {
@@ -327,18 +339,8 @@ struct FilePierWorkspaceView: View {
             favoriteCount: state.favoritePlaces.count,
             maxConcurrentTransfers: state.maxConcurrentTransfers,
             item: state.selectedItem,
-            recentTransfers: state.recentTransfers,
             highlightsActivity: state.isRemoteBusy,
-            canRetryTransfer: state.canRetryTransferActivity,
-            canCancelTransfer: state.canCancelTransferActivity,
-            canPauseTransfer: state.canPauseTransferActivity,
-            canResumeTransfer: state.canResumeTransferActivity,
-            hasCompletedTransfers: state.hasCompletedTransferActivities,
-            retryTransfer: state.retryTransferActivity,
-            cancelTransfer: state.cancelTransferActivity,
-            pauseTransfer: state.pauseTransferActivity,
-            resumeTransfer: state.resumeTransferActivity,
-            clearCompletedTransfers: state.clearCompletedTransferActivities
+            transferState: state
         )
         .frame(minWidth: 260, idealWidth: 280, maxWidth: 320)
     }
@@ -1535,6 +1537,153 @@ private struct BusyOverlay: View {
     }
 }
 
+private struct TransferQueueMenu: View {
+    @ObservedObject var state: FilePierWorkspaceState
+    @ObservedObject var coordinator: TransferCoordinator
+    @State private var confirmsRemoval = false
+
+    var body: some View {
+        Menu {
+            Button("Pause All Tasks", systemImage: "pause", action: state.pauseAllTransfers)
+                .disabled(!state.hasPausableTransfers)
+            Button("Resume All Tasks", systemImage: "play.fill", action: state.resumeAllTransfers)
+                .disabled(!state.hasResumableTransfers)
+            if state.hasSavedQueueToRestore {
+                Button("Restore Queue", systemImage: "arrow.clockwise", action: state.restoreSavedTransferQueue)
+            }
+
+            Divider()
+
+            Button("Clear Completed", action: state.clearCompletedTransferActivities)
+                .disabled(!state.hasCompletedTransferActivities)
+            Button("Remove All Tasks", systemImage: "trash", role: .destructive) {
+                confirmsRemoval = true
+            }
+            .disabled(!state.hasTransfersToRemove)
+        } label: {
+            Label("Transfer Queue Actions", systemImage: "ellipsis.circle")
+                .labelStyle(.iconOnly)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help(String(localized: "Transfer Queue Actions"))
+        .alert("Remove All Tasks?", isPresented: $confirmsRemoval) {
+            Button("Remove All Tasks", role: .destructive, action: state.removeAllTransfers)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This cancels active transfers and clears the activity list and saved queue.")
+        }
+    }
+}
+
+private struct TransferActivityView: View {
+    @ObservedObject var coordinator: TransferCoordinator
+    let state: FilePierWorkspaceState
+    let highlightsActivity: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(String(localized: "Activity"))
+                    .font(.headline)
+                Spacer()
+                Text(activitySummary)
+                    .font(.caption)
+                    .foregroundStyle(highlightsActivity ? .orange : .secondary)
+                TransferQueueMenu(state: state, coordinator: coordinator)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    if coordinator.activities.isEmpty {
+                        Text(String(localized: "No transfer activity yet."))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(coordinator.activities) { transfer in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text(transfer.title)
+                                        .font(.subheadline.weight(.medium))
+                                    Spacer()
+                                    if state.canRetryTransferActivity(transfer) {
+                                        Button(String(localized: "Retry"), systemImage: "arrow.clockwise") {
+                                            state.retryTransferActivity(transfer.id)
+                                        }
+                                        .labelStyle(.iconOnly)
+                                        .buttonStyle(.plain)
+                                        .help(String(localized: "Retry this transfer."))
+                                    }
+                                    if state.canPauseTransferActivity(transfer) {
+                                        Button(String(localized: "Pause"), systemImage: "pause") {
+                                            state.pauseTransferActivity(transfer.id)
+                                        }
+                                        .labelStyle(.iconOnly)
+                                        .buttonStyle(.plain)
+                                        .help(String(localized: "Pause this transfer."))
+                                    }
+                                    if state.canResumeTransferActivity(transfer) {
+                                        Button(String(localized: "Resume"), systemImage: "play.fill") {
+                                            state.resumeTransferActivity(transfer.id)
+                                        }
+                                        .labelStyle(.iconOnly)
+                                        .buttonStyle(.plain)
+                                        .help(String(localized: "Resume this transfer."))
+                                    }
+                                    if state.canCancelTransferActivity(transfer) {
+                                        Button(String(localized: "Cancel"), systemImage: "xmark") {
+                                            state.cancelTransferActivity(transfer.id)
+                                        }
+                                        .labelStyle(.iconOnly)
+                                        .buttonStyle(.plain)
+                                        .help(String(localized: "Cancel this transfer."))
+                                    }
+                                    Label(transfer.status.label, systemImage: transfer.status.systemImage)
+                                        .font(.caption)
+                                        .foregroundStyle(statusColor(transfer.status))
+                                }
+
+                                Text(transfer.detail)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+
+                                ProgressView(value: transfer.progress)
+                                    .controlSize(.small)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+            }
+        }
+    }
+
+    private func statusColor(_ status: TransferStatus) -> Color {
+        switch status {
+        case .running: .blue
+        case .queued: .secondary
+        case .paused: .orange
+        case .completed: .green
+        case .cancelled: .orange
+        case .failed: .red
+        }
+    }
+
+    private var activitySummary: String {
+        let activeCount = coordinator.activities.reduce(into: 0) { count, transfer in
+            if !transfer.status.isTerminal { count += 1 }
+        }
+        if activeCount > 0 {
+            return "\(activeCount) active"
+        }
+        return "\(coordinator.activities.count) recent"
+    }
+}
+
 private struct InspectorView: View {
     let focusedPane: BrowserPane
     let selectedServer: ServerProfile?
@@ -1549,18 +1698,8 @@ private struct InspectorView: View {
     let favoriteCount: Int
     let maxConcurrentTransfers: Int
     let item: BrowserItem?
-    let recentTransfers: [TransferActivity]
     let highlightsActivity: Bool
-    let canRetryTransfer: (UUID) -> Bool
-    let canCancelTransfer: (UUID) -> Bool
-    let canPauseTransfer: (UUID) -> Bool
-    let canResumeTransfer: (UUID) -> Bool
-    let hasCompletedTransfers: Bool
-    let retryTransfer: (UUID) -> Void
-    let cancelTransfer: (UUID) -> Void
-    let pauseTransfer: (UUID) -> Void
-    let resumeTransfer: (UUID) -> Void
-    let clearCompletedTransfers: () -> Void
+    let transferState: FilePierWorkspaceState
 
     var body: some View {
         GeometryReader { proxy in
@@ -1621,100 +1760,12 @@ private struct InspectorView: View {
 
                 Divider()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(String(localized: "Activity"))
-                                .font(.headline)
-                            Spacer()
-                            if hasCompletedTransfers {
-                                Button(String(localized: "Clear Completed")) {
-                                    clearCompletedTransfers()
-                                }
-                                .font(.caption)
-                                .buttonStyle(.link)
-                                .help(String(localized: "Remove completed transfers from the activity list."))
-                            }
-                            Text(activitySummary)
-                                .font(.caption)
-                                .foregroundStyle(highlightsActivity ? .orange : .secondary)
-                        }
-
-                        if recentTransfers.isEmpty {
-                            Text(String(localized: "No transfer activity yet."))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            ForEach(recentTransfers) { transfer in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    HStack {
-                                        Text(transfer.title)
-                                            .font(.subheadline.weight(.medium))
-                                        Spacer()
-                                        if canRetryTransfer(transfer.id) {
-                                            Button(String(localized: "Retry"), systemImage: "arrow.clockwise") {
-                                                retryTransfer(transfer.id)
-                                            }
-                                            .labelStyle(.iconOnly)
-                                            .buttonStyle(.plain)
-                                            .help(String(localized: "Retry this transfer."))
-                                        }
-                                        if canPauseTransfer(transfer.id) {
-                                            Button(String(localized: "Pause"), systemImage: "pause") {
-                                                pauseTransfer(transfer.id)
-                                            }
-                                            .labelStyle(.iconOnly)
-                                            .buttonStyle(.plain)
-                                            .help(String(localized: "Pause this transfer."))
-                                        }
-                                        if canResumeTransfer(transfer.id) {
-                                            Button(String(localized: "Resume"), systemImage: "play.fill") {
-                                                resumeTransfer(transfer.id)
-                                            }
-                                            .labelStyle(.iconOnly)
-                                            .buttonStyle(.plain)
-                                            .help(String(localized: "Resume this transfer."))
-                                        }
-                                        if canCancelTransfer(transfer.id) {
-                                            Button(String(localized: "Cancel"), systemImage: "xmark") {
-                                                cancelTransfer(transfer.id)
-                                            }
-                                            .labelStyle(.iconOnly)
-                                            .buttonStyle(.plain)
-                                            .help(String(localized: "Cancel this transfer."))
-                                        }
-                                        Label(transfer.status.label, systemImage: transfer.status.systemImage)
-                                            .font(.caption)
-                                            .foregroundStyle(statusColor(transfer.status))
-                                    }
-
-                                    Text(transfer.detail)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-
-                                    ProgressView(value: transfer.progress)
-                                        .controlSize(.small)
-                                }
-                            }
-                        }
-                    }
-                    .padding(16)
-                }
+                TransferActivityView(coordinator: transferState.transferCoordinator, state: transferState,
+                                     highlightsActivity: highlightsActivity)
                 .frame(height: bottomHeight)
             }
         }
         .background(Color(nsColor: .controlBackgroundColor))
-    }
-
-    private func statusColor(_ status: TransferStatus) -> Color {
-        switch status {
-        case .running: .blue
-        case .queued: .secondary
-        case .paused: .orange
-        case .completed: .green
-        case .cancelled: .orange
-        case .failed: .red
-        }
     }
 
     private var remoteStatusSummary: String {
@@ -1728,14 +1779,6 @@ private struct InspectorView: View {
         case .failed(let message):
             return String(localized: "Failed (\(message))")
         }
-    }
-
-    private var activitySummary: String {
-        let runningCount = recentTransfers.filter { $0.status == .running || $0.status == .queued || $0.status == .paused }.count
-        if runningCount > 0 {
-            return "\(runningCount) active"
-        }
-        return "\(recentTransfers.count) recent"
     }
 
     private var prefersActivityLayout: Bool {

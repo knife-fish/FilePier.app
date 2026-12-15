@@ -96,6 +96,11 @@ struct WorkspaceRestoreTests {
         saved.progress = 0.4
         try fixture.queue.saveTransfers([saved])
         let state = fixture.makeState()
+        #expect(state.recentTransfers.isEmpty)
+        #expect(state.offerSavedTransferQueueRestoration())
+        #expect(!state.offerSavedTransferQueueRestoration())
+        #expect(try fixture.queue.loadTransfers().map(\.id) == [saved.id])
+        state.restoreSavedTransferQueue()
         #expect(state.recentTransfers.count == 1)
         #expect(state.recentTransfers.first?.status == .paused)
         #expect(state.recentTransfers.first?.progress == 0.4)
@@ -116,7 +121,7 @@ struct WorkspaceRestoreTests {
         try await Task.sleep(for: .milliseconds(100))
         #expect(state.recentTransfers.first?.status == .paused)
         #expect(!FileManager.default.fileExists(atPath: destination.path))
-        state.resumeTransferActivity(saved.id)
+        state.resumeAllTransfers()
         try await waitUntil { state.recentTransfers.contains { $0.id == saved.id && $0.status == .completed } }
         #expect(try String(contentsOf: destination, encoding: .utf8) == "restored content")
         #expect(try fixture.queue.loadTransfers().isEmpty)
@@ -130,6 +135,7 @@ struct WorkspaceRestoreTests {
         let saved = try fixture.savedTransfer(source: source, upload: true)
         try fixture.queue.saveTransfers([saved])
         let state = fixture.makeState()
+        state.restoreSavedTransferQueue()
         state.remoteSessionStatus = .connected("test")
         state.resumeTransferActivity(saved.id)
         #expect(state.recentTransfers.first?.status == .paused)
@@ -158,6 +164,7 @@ struct WorkspaceRestoreTests {
         }
         try fixture.queue.saveTransfers([saved])
         let state = fixture.makeState()
+        state.restoreSavedTransferQueue()
         state.connectRemoteSession()
         try await waitUntil { state.isRemoteConnected }
         state.resumeTransferActivity(saved.id)
@@ -199,6 +206,7 @@ struct WorkspaceRestoreTests {
         try await waitUntil { !state.isRemoteBusy }
         #expect(try fixture.queue.loadTransfers().isEmpty)
         let restored = fixture.makeState(queue: restoredQueue)
+        restored.restoreSavedTransferQueue()
         #expect(restored.recentTransfers.count == 1)
         #expect(restored.recentTransfers.first?.status == .paused)
         restored.connectRemoteSession()
@@ -208,6 +216,89 @@ struct WorkspaceRestoreTests {
         let target = (upload ? fixture.remote : fixture.local).appendingPathComponent("Batch/large.bin")
         #expect(try Data(contentsOf: target).count == 2 * 1024 * 1024)
         #expect(!FileManager.default.fileExists(atPath: (upload ? fixture.remote : fixture.local).appendingPathComponent("Batch 2").path))
+    }
+
+    @Test func deferredQueueSurvivesNewTransfersAndCanBeRemoved() async throws {
+        let fixture = try RestoreFixture()
+        defer { fixture.removeFiles() }
+        let saved = try fixture.savedTransfer(source: fixture.local.appendingPathComponent("Deferred.txt"), upload: true)
+        try fixture.queue.saveTransfers([saved])
+        let state = fixture.makeState()
+        #expect(state.offerSavedTransferQueueRestoration())
+        let newFile = fixture.local.appendingPathComponent("New.txt")
+        try Data([1]).write(to: newFile)
+        state.connectRemoteSession()
+        try await waitUntil { state.isRemoteConnected }
+        #expect(state.handleDrop(of: [newFile], into: .remote))
+        try await waitUntil { !state.isRemoteBusy }
+        #expect(state.recentTransfers.allSatisfy { $0.id != saved.id })
+        #expect(try fixture.queue.loadTransfers().map(\.id) == [saved.id])
+        state.removeAllTransfers()
+        #expect(state.recentTransfers.isEmpty)
+        #expect(try fixture.queue.loadTransfers().isEmpty)
+        #expect(!fixture.makeState().hasSavedQueueToRestore)
+    }
+
+    @Test(arguments: [true, false])
+    func batchControlsApplyToQueuedFoldersAndFiles(upload: Bool) async throws {
+        let fixture = try RestoreFixture(delay: 0.015)
+        defer { fixture.removeFiles() }
+        let sourceRoot = upload ? fixture.local : fixture.remote
+        let destinationRoot = upload ? fixture.remote : fixture.local
+        let folder = sourceRoot.appendingPathComponent("Folder", isDirectory: true)
+        let file = sourceRoot.appendingPathComponent("Payload.bin")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data([1]).write(to: folder.appendingPathComponent("child.bin"))
+        try Data(repeating: 0x42, count: 2 * 1024 * 1024).write(to: file)
+        let state = fixture.makeState()
+        state.connectRemoteSession()
+        try await waitUntil { state.isRemoteConnected }
+        if upload {
+            #expect(state.handleDrop(of: [folder, file], into: .remote))
+        } else {
+            #expect(state.handleRemoteDrop(of: [
+                .init(id: folder.path, name: "Folder", pathDescription: folder.path, isDirectory: true),
+                .init(id: file.path, name: "Payload.bin", pathDescription: file.path, isDirectory: false)
+            ], into: .local))
+        }
+        let ids = Set(try fixture.queue.loadTransfers().map(\.id))
+        #expect(ids.count == 2)
+        state.pauseAllTransfers()
+        #expect(Set(state.recentTransfers.filter { $0.status == .paused }.map(\.id)) == ids)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!FileManager.default.fileExists(atPath: destinationRoot.appendingPathComponent("Folder").path))
+        state.resumeAllTransfers()
+        try await waitUntil {
+            state.recentTransfers.contains { $0.title == "Payload.bin" && $0.status == .running && $0.progress > 0 }
+        }
+        state.pauseAllTransfers()
+        state.removeAllTransfers()
+        try await waitUntil { !state.isRemoteBusy }
+        #expect(state.recentTransfers.isEmpty)
+        #expect(try fixture.queue.loadTransfers().isEmpty)
+    }
+
+    @Test func largeBatchKeepsEveryTaskAddressableUntilRemoval() async throws {
+        let fixture = try RestoreFixture()
+        defer { fixture.removeFiles() }
+        let sources = (0..<512).map { fixture.local.appendingPathComponent("Payload-\($0).bin") }
+        for source in sources { try Data([1]).write(to: source) }
+        let state = fixture.makeState()
+        state.connectRemoteSession()
+        try await waitUntil { state.isRemoteConnected }
+
+        #expect(state.handleDrop(of: sources, into: .remote))
+        state.pauseAllTransfers()
+        #expect(state.recentTransfers.count == sources.count)
+        #expect(state.recentTransfers.allSatisfy { $0.status == .paused })
+        state.resumeAllTransfers()
+        #expect(state.recentTransfers.allSatisfy { $0.status == .queued })
+        state.removeAllTransfers()
+
+        try await waitUntil { !state.isRemoteBusy }
+        #expect(state.recentTransfers.isEmpty)
+        #expect(try fixture.queue.loadTransfers().isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.remote.path).isEmpty)
     }
 }
 
@@ -256,7 +347,9 @@ private struct RestoreFixture {
         if upload {
             descriptor = .uploadFile(sourceURL: source, destination: client.makeLocation(for: remote))
         } else {
-            let item = try #require(LocalFileBrowserService().loadItems(in: source.deletingLastPathComponent()).first { $0.url?.path == source.path })
+            let sourcePath = source.resolvingSymlinksInPath().path
+            let items = try LocalFileBrowserService().loadItems(in: source.deletingLastPathComponent())
+            let item = try #require(items.first { $0.url?.resolvingSymlinksInPath().path == sourcePath })
             descriptor = .downloadFile(item: item, destinationDirectoryURL: local)
         }
         return SavedTransfer(id: UUID(), title: source.lastPathComponent, server: TransferServerIdentity(server),

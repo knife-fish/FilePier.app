@@ -9,13 +9,16 @@ final class TransferCoordinator: ObservableObject {
     let store: any TransferQueueStore
     let scheduler: TransferScheduler
     @Published var activities: [TransferActivity] = []
+    @Published var pendingRestoration: [SavedTransfer] = []
     @Published var maxConcurrentTransfers: Int {
         didSet { scheduler.setLimit(maxConcurrentTransfers) }
     }
     var controls: [UUID: TransferControl] = [:]
     var savedTransfers: [UUID: SavedTransfer] = [:]
     var restoredIDs: Set<UUID> = []
-    var didRestore = false
+    var didLoadQueue = false
+    var didOfferRestoration = false
+    var removalGeneration = 0
     var lastSave = Date.distantPast
 
     init(store: any TransferQueueStore, maxConcurrentTransfers: Int = 2) {

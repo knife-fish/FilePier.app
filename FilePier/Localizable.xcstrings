@@ -1077,6 +1077,22 @@
         }
       }
     },
+    "Connect to the corresponding site to resume its saved transfers." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to the corresponding site to resume its saved transfers."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请连接相应站点以恢复该站点的已保存任务。"
+          }
+        }
+      }
+    },
     "Connected" : {
       "localizations" : {
         "en" : {
@@ -2500,6 +2516,22 @@
         }
       }
     },
+    "Later" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍后"
+          }
+        }
+      }
+    },
     "Local" : {
       "localizations" : {
         "en" : {
@@ -3048,6 +3080,22 @@
         }
       }
     },
+    "Pause All Tasks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause All Tasks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停所有任务"
+          }
+        }
+      }
+    },
     "Pause this transfer." : {
       "localizations" : {
         "en" : {
@@ -3566,8 +3614,37 @@
         }
       }
     },
-    "Remove completed transfers from the activity list." : {
-
+    "Remove All Tasks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove All Tasks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除所有任务"
+          }
+        }
+      }
+    },
+    "Remove All Tasks?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove All Tasks?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除所有任务？"
+          }
+        }
+      }
     },
     "Remove Favorite" : {
       "localizations" : {
@@ -3764,6 +3841,38 @@
         }
       }
     },
+    "Restore Queue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore Queue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复队列"
+          }
+        }
+      }
+    },
+    "Restore the saved transfers from your last session? They will stay paused until you resume them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore the saved transfers from your last session? They will stay paused until you resume them."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "是否载入上次会话保存的传输任务？任务将保持暂停，直到你手动恢复传输。"
+          }
+        }
+      }
+    },
     "Restore transfer queue failed: %@" : {
       "localizations" : {
         "en" : {
@@ -3776,6 +3885,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "恢复传输队列失败：%@"
+          }
+        }
+      }
+    },
+    "Restore Transfer Queue?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore Transfer Queue?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复传输队列？"
           }
         }
       }
@@ -3808,6 +3933,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "继续"
+          }
+        }
+      }
+    },
+    "Resume All Tasks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume All Tasks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复所有任务"
           }
         }
       }
@@ -4630,6 +4771,22 @@
     "The WebDAV server returned an invalid HTTP response." : {
 
     },
+    "This cancels active transfers and clears the activity list and saved queue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This cancels active transfers and clears the activity list and saved queue."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此操作会取消当前传输，并清空活动列表和已保存的队列。"
+          }
+        }
+      }
+    },
     "This directory does not contain any visible files yet." : {
       "localizations" : {
         "en" : {
@@ -4738,6 +4895,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "并发传输数"
+          }
+        }
+      }
+    },
+    "Transfer Queue Actions" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfer Queue Actions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "传输队列操作"
           }
         }
       }
