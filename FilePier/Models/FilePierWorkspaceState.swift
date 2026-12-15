@@ -388,7 +388,7 @@ private enum PendingTransferLaunch {
     case download(items: [BrowserItem], targetItemID: BrowserItem.ID?, destinationDirectoryURL: URL)
 }
 
-final class TransferCancellationController: @unchecked Sendable {
+nonisolated final class TransferCancellationController: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
 
@@ -405,7 +405,7 @@ final class TransferCancellationController: @unchecked Sendable {
     }
 }
 
-final class TransferPauseController: @unchecked Sendable {
+nonisolated final class TransferPauseController: @unchecked Sendable {
     private let condition = NSCondition()
     private var paused = false
 
@@ -438,6 +438,7 @@ final class TransferPauseController: @unchecked Sendable {
             }
             _ = condition.wait(until: Date(timeIntervalSinceNow: 0.1))
         }
+        if isCancelled() { throw CancellationError() }
     }
 }
 
@@ -649,7 +650,7 @@ final class FilePierWorkspaceState: ObservableObject {
     private let savedServerStore: any SavedServerStore
     private let favoritePlaceStore: any FavoritePlaceStore
     private let workspacePreferenceStore: any WorkspacePreferenceStore
-    private let transferCoordinator: TransferCoordinator
+    let transferCoordinator: TransferCoordinator
     private var transferObservation: AnyCancellable?
     private var transferQueueStore: any TransferQueueStore { transferCoordinator.store }
     private var workspacePreferences: WorkspacePreferences
@@ -753,9 +754,9 @@ final class FilePierWorkspaceState: ObservableObject {
 
         establishLocalDirectoryAccess(at: initialDirectory)
         restoreLocalDirectory(initialPreferences.lastLocalDirectory)
-        if !self.transferCoordinator.didRestore { maxConcurrentTransfers = initialPreferences.maxConcurrentTransfers }
-        restoreTransferQueue()
-        transferObservation = self.transferCoordinator.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        if !self.transferCoordinator.didLoadQueue { maxConcurrentTransfers = initialPreferences.maxConcurrentTransfers }
+        loadSavedTransferQueue()
+        transferObservation = self.transferCoordinator.$maxConcurrentTransfers.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }
         configureNetworkMonitor()
         reloadDirectory(in: .local, selecting: nil)
 
@@ -834,9 +835,9 @@ final class FilePierWorkspaceState: ObservableObject {
 
         establishLocalDirectoryAccess(at: initialLocalDirectoryURL)
         restoreLocalDirectory(initialPreferences.lastLocalDirectory)
-        if !self.transferCoordinator.didRestore { maxConcurrentTransfers = initialPreferences.maxConcurrentTransfers }
-        restoreTransferQueue()
-        transferObservation = self.transferCoordinator.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        if !self.transferCoordinator.didLoadQueue { maxConcurrentTransfers = initialPreferences.maxConcurrentTransfers }
+        loadSavedTransferQueue()
+        transferObservation = self.transferCoordinator.$maxConcurrentTransfers.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }
         configureNetworkMonitor()
         reloadDirectory(in: .local, selecting: nil)
         reloadDirectory(in: .remote, selecting: nil)
@@ -1198,28 +1199,121 @@ final class FilePierWorkspaceState: ObservableObject {
     }
 
     func canRetryTransferActivity(_ id: UUID) -> Bool {
-        guard let activity = recentTransfers.first(where: { $0.id == id }) else { return false }
-        guard activity.status == .failed || activity.status == .cancelled else { return false }
-        return transferControls[id]?.retryDescriptor != nil
+        recentTransfers.first { $0.id == id }.map(canRetryTransferActivity) ?? false
+    }
+
+    func canRetryTransferActivity(_ activity: TransferActivity) -> Bool {
+        (activity.status == .failed || activity.status == .cancelled)
+            && transferControls[activity.id]?.retryDescriptor != nil
     }
 
     func canCancelTransferActivity(_ id: UUID) -> Bool {
-        guard let activity = recentTransfers.first(where: { $0.id == id }) else { return false }
-        guard activity.status == .queued || activity.status == .running || activity.status == .paused else { return false }
-        return restoredTransferIDs.contains(id) || transferControls[id]?.cancellationController != nil
+        recentTransfers.first { $0.id == id }.map(canCancelTransferActivity) ?? false
+    }
+
+    func canCancelTransferActivity(_ activity: TransferActivity) -> Bool {
+        !activity.status.isTerminal
+            && (restoredTransferIDs.contains(activity.id) || transferControls[activity.id]?.cancellationController != nil)
     }
 
     func canPauseTransferActivity(_ id: UUID) -> Bool {
-        guard let activity = recentTransfers.first(where: { $0.id == id }) else { return false }
-        guard activity.status == .queued || activity.status == .running else { return false }
-        guard let control = transferControls[id] else { return false }
-        return control.pauseController != nil && control.pauseController?.isPaused == false
+        recentTransfers.first { $0.id == id }.map(canPauseTransferActivity) ?? false
+    }
+
+    func canPauseTransferActivity(_ activity: TransferActivity) -> Bool {
+        (activity.status == .queued || activity.status == .running)
+            && transferControls[activity.id]?.pauseController?.isPaused == false
     }
 
     func canResumeTransferActivity(_ id: UUID) -> Bool {
-        guard let activity = recentTransfers.first(where: { $0.id == id }) else { return false }
-        guard activity.status == .paused else { return false }
-        return restoredTransferIDs.contains(id) || transferControls[id]?.pauseController?.isPaused == true
+        recentTransfers.first { $0.id == id }.map(canResumeTransferActivity) ?? false
+    }
+
+    func canResumeTransferActivity(_ activity: TransferActivity) -> Bool {
+        activity.status == .paused
+            && (restoredTransferIDs.contains(activity.id) || transferControls[activity.id]?.pauseController?.isPaused == true)
+    }
+
+    var hasPausableTransfers: Bool {
+        recentTransfers.contains(where: canPauseTransferActivity)
+    }
+
+    var hasResumableTransfers: Bool {
+        recentTransfers.contains { $0.status == .paused }
+    }
+
+    var hasSavedQueueToRestore: Bool {
+        !transferCoordinator.pendingRestoration.isEmpty
+    }
+
+    var hasTransfersToRemove: Bool {
+        !recentTransfers.isEmpty || !savedTransfers.isEmpty || hasSavedQueueToRestore
+    }
+
+    func pauseAllTransfers() {
+        guard hasPausableTransfers else { return }
+        var controls = transferControls
+        let activities = recentTransfers.map { activity in
+            guard canPauseTransferActivity(activity), var control = controls[activity.id] else { return activity }
+            let paused = pause(activity, using: &control)
+            controls[activity.id] = control
+            return paused
+        }
+        transferControls = controls
+        recentTransfers = activities
+        persistTransferQueue()
+    }
+
+    func resumeAllTransfers() {
+        guard hasResumableTransfers else { return }
+        let server = isRemoteConnected ? sessionServer ?? selectedServer : nil
+        var needsConnection = false
+        var records: [SavedTransfer] = []
+        var controls = transferControls
+        let activities = recentTransfers.compactMap { activity -> TransferActivity? in
+            guard activity.status == .paused else { return activity }
+            if restoredTransferIDs.contains(activity.id), let saved = savedTransfers[activity.id] {
+                guard server.map(saved.server.matches) == true else {
+                    needsConnection = true
+                    return activity
+                }
+                guard savedTransferHasLocalAccess(saved) else { return activity }
+                records.append(saved)
+                return nil
+            }
+            guard var control = controls[activity.id], control.pauseController?.isPaused == true else { return activity }
+            let resumed = resume(activity, using: &control)
+            controls[activity.id] = control
+            return resumed
+        }
+        transferControls = controls
+        recentTransfers = activities
+        let orderedRecords = Array(records.reversed())
+        restoredTransferIDs.subtract(orderedRecords.map(\.id))
+        registerQueuedTransfers(orderedRecords)
+        for record in orderedRecords {
+            launchSavedTransfer(record)
+        }
+        persistTransferQueue()
+        if needsConnection {
+            transferFeedback = TransferFeedback(
+                message: String(localized: "Connect to the corresponding site to resume its saved transfers."),
+                status: .failed)
+        }
+    }
+
+    func removeAllTransfers() {
+        guard hasTransfersToRemove, writeTransferQueue([]) else { return }
+        transferCoordinator.removalGeneration += 1
+        for control in transferControls.values {
+            control.cancellationController?.cancel()
+            control.pauseController?.resume()
+        }
+        transferControls.removeAll()
+        savedTransfers.removeAll()
+        restoredTransferIDs.removeAll()
+        transferCoordinator.pendingRestoration.removeAll()
+        recentTransfers.removeAll()
     }
 
     var hasCompletedTransferActivities: Bool {
@@ -1239,63 +1333,44 @@ final class FilePierWorkspaceState: ObservableObject {
     }
 
     func pauseTransferActivity(_ id: UUID) {
-        guard canPauseTransferActivity(id) else { return }
-        guard let activity = recentTransfers.first(where: { $0.id == id }) else { return }
-        guard var control = transferControls[id], let pauseController = control.pauseController else { return }
+        guard let activity = recentTransfers.first(where: { $0.id == id }),
+              canPauseTransferActivity(activity), var control = transferControls[id] else { return }
+        let paused = pause(activity, using: &control)
+        transferControls[id] = control
+        replaceTransferActivity(id: id, with: paused)
+    }
 
-        pauseController.pause()
+    private func pause(_ activity: TransferActivity, using control: inout TransferControl) -> TransferActivity {
+        control.pauseController?.pause()
         control.pausedActivityDetail = activity.detail
         control.pausedActivityStatus = activity.status
-        transferControls[id] = control
-
-        let pausedDetail: String
-        switch activity.status {
-        case .queued:
-            pausedDetail = String(localized: "Paused before transfer started.")
-        case .running:
-            pausedDetail = String(localized: "Paused. \(activity.detail)")
-        default:
-            pausedDetail = activity.detail
-        }
-
-        replaceTransferActivity(
-            id: id,
-            with: .init(
-                id: id,
-                title: activity.title,
-                detail: pausedDetail,
-                progress: activity.progress,
-                status: .paused
-            )
-        )
+        let detail = activity.status == .queued
+            ? String(localized: "Paused before transfer started.")
+            : String(localized: "Paused. \(activity.detail)")
+        return .init(id: activity.id, title: activity.title, detail: detail,
+                     progress: activity.progress, status: .paused)
     }
 
     func resumeTransferActivity(_ id: UUID) {
-        guard canResumeTransferActivity(id) else { return }
+        guard let activity = recentTransfers.first(where: { $0.id == id }),
+              canResumeTransferActivity(activity) else { return }
         if restoredTransferIDs.contains(id) {
             startSavedTransfer(id)
             return
         }
-        guard let activity = recentTransfers.first(where: { $0.id == id }) else { return }
-        guard var control = transferControls[id], let pauseController = control.pauseController else { return }
+        guard var control = transferControls[id] else { return }
+        let resumed = resume(activity, using: &control)
+        transferControls[id] = control
+        replaceTransferActivity(id: id, with: resumed)
+    }
 
-        pauseController.resume()
-        let resumedDetail = control.pausedActivityDetail ?? activity.detail
-        let resumedStatus = control.pausedActivityStatus ?? (activity.progress > 0 ? .running : .queued)
+    private func resume(_ activity: TransferActivity, using control: inout TransferControl) -> TransferActivity {
+        control.pauseController?.resume()
+        let detail = control.pausedActivityDetail ?? activity.detail
+        let status = control.pausedActivityStatus ?? (activity.progress > 0 ? .running : .queued)
         control.pausedActivityDetail = nil
         control.pausedActivityStatus = nil
-        transferControls[id] = control
-
-        replaceTransferActivity(
-            id: id,
-            with: .init(
-                id: id,
-                title: activity.title,
-                detail: resumedDetail,
-                progress: activity.progress,
-                status: resumedStatus
-            )
-        )
+        return .init(id: activity.id, title: activity.title, detail: detail, progress: activity.progress, status: status)
     }
 
     func cancelTransferActivity(_ id: UUID) {
@@ -2450,32 +2525,58 @@ final class FilePierWorkspaceState: ObservableObject {
         }
     }
 
-    private func restoreTransferQueue() {
-        guard !transferCoordinator.didRestore else { return }
-        transferCoordinator.didRestore = true
+    private func loadSavedTransferQueue() {
+        guard !transferCoordinator.didLoadQueue else { return }
+        transferCoordinator.didLoadQueue = true
         do {
-            for saved in try transferQueueStore.loadTransfers() {
-                savedTransfers[saved.id] = saved
-                restoredTransferIDs.insert(saved.id)
-                recentTransfers.append(.init(id: saved.id, title: saved.title,
-                    detail: String(localized: "Restored from last session. Connect to \(saved.server.name) and resume manually."),
-                    progress: saved.progress, status: .paused))
-                setTransferControl(.init(retryDescriptor: saved.descriptor, server: saved.server), for: saved.id)
-            }
+            transferCoordinator.pendingRestoration = try transferQueueStore.loadTransfers()
         } catch {
             transferFeedback = TransferFeedback(
                 message: String(localized: "Restore transfer queue failed: \(error.localizedDescription)"), status: .failed)
         }
     }
 
+    func offerSavedTransferQueueRestoration() -> Bool {
+        guard hasSavedQueueToRestore, !transferCoordinator.didOfferRestoration else { return false }
+        transferCoordinator.didOfferRestoration = true
+        return true
+    }
+
+    func restoreSavedTransferQueue() {
+        let records = transferCoordinator.pendingRestoration
+        guard !records.isEmpty else { return }
+        transferCoordinator.pendingRestoration.removeAll()
+        var saved = savedTransfers
+        var controls = transferControls
+        var activities: [TransferActivity] = []
+        for record in records {
+            saved[record.id] = record
+            controls[record.id] = .init(retryDescriptor: record.descriptor, server: record.server)
+            activities.append(.init(id: record.id, title: record.title,
+                detail: String(localized: "Restored from last session. Connect to \(record.server.name) and resume manually."),
+                progress: record.progress, status: .paused))
+        }
+        savedTransfers = saved
+        transferControls = controls
+        restoredTransferIDs.formUnion(records.map(\.id))
+        recentTransfers.append(contentsOf: activities)
+    }
+
     private func persistTransferQueue(force: Bool = true) {
         guard force || Date().timeIntervalSince(lastTransferQueueSave) >= 0.5 else { return }
+        let transfers = Array(savedTransfers.values) + transferCoordinator.pendingRestoration
+        _ = writeTransferQueue(transfers.sorted { $0.createdAt > $1.createdAt })
+    }
+
+    private func writeTransferQueue(_ transfers: [SavedTransfer]) -> Bool {
         do {
-            try transferQueueStore.saveTransfers(savedTransfers.values.sorted { $0.createdAt > $1.createdAt })
+            try transferQueueStore.saveTransfers(transfers)
             lastTransferQueueSave = Date()
+            return true
         } catch {
             transferFeedback = TransferFeedback(
                 message: String(localized: "Save transfer queue failed: \(error.localizedDescription)"), status: .failed)
+            return false
         }
     }
 
@@ -2488,7 +2589,7 @@ final class FilePierWorkspaceState: ObservableObject {
                 descriptor: .uploadFile(sourceURL: url, destination: destination), conflictPolicy: policy,
                 isDirectory: (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true)
         }
-        for record in records { savedTransfers[record.id] = record }
+        registerQueuedTransfers(records)
         if let parentID { savedTransfers[parentID] = nil }
         persistTransferQueue()
         return records
@@ -2502,10 +2603,53 @@ final class FilePierWorkspaceState: ObservableObject {
                 descriptor: .downloadFile(item: item, destinationDirectoryURL: directory),
                 conflictPolicy: policy, isDirectory: item.isDirectory)
         }
-        for record in records { savedTransfers[record.id] = record }
+        registerQueuedTransfers(records)
         if let parentID { savedTransfers[parentID] = nil }
         persistTransferQueue()
         return records
+    }
+
+    private func registerQueuedTransfers(_ records: [SavedTransfer]) {
+        guard !records.isEmpty else { return }
+        var activities: [TransferActivity] = []
+        var controls = transferControls
+        var saved = savedTransfers
+        for record in records {
+            saved[record.id] = record
+            controls[record.id] = .init(cancellationController: TransferCancellationController(),
+                pauseController: TransferPauseController(), retryDescriptor: record.descriptor, server: record.server)
+            let detail: String
+            switch record.descriptor {
+            case .uploadFile(_, let destination):
+                detail = String(localized: "Queued for upload to \(destination.path)")
+            case .downloadFile(_, let directory):
+                detail = String(localized: "Queued for download to \(directory.lastPathComponent)")
+            case .uploadBatch, .downloadBatch:
+                continue
+            }
+            activities.append(.init(id: record.id, title: record.title, detail: detail,
+                                    progress: record.progress, status: .queued))
+        }
+        transferControls = controls
+        savedTransfers = saved
+        recentTransfers.insert(contentsOf: activities.reversed(), at: 0)
+        trimTransferHistory()
+    }
+
+    private nonisolated func planTransferChildren(
+        pauseController: TransferPauseController,
+        cancellationController: TransferCancellationController,
+        plan: @MainActor () -> [SavedTransfer]
+    ) throws -> [SavedTransfer] {
+        while true {
+            try pauseController.waitWhilePaused(isCancelled: { cancellationController.isCancelled })
+            let children: [SavedTransfer]? = try DispatchQueue.main.sync {
+                if cancellationController.isCancelled { throw CancellationError() }
+                guard !pauseController.isPaused else { return nil }
+                return plan()
+            }
+            if let children { return children }
+        }
     }
 
     private func localAccessRoot(for url: URL) -> URL? {
@@ -2521,6 +2665,14 @@ final class FilePierWorkspaceState: ObservableObject {
                 message: String(localized: "Connect to \(saved.server.name) before resuming this transfer."), status: .failed)
             return
         }
+        guard savedTransferHasLocalAccess(saved) else { return }
+        restoredTransferIDs.remove(id)
+        recentTransfers.removeAll { $0.id == id }
+        registerQueuedTransfers([saved])
+        launchSavedTransfer(saved)
+    }
+
+    private func savedTransferHasLocalAccess(_ saved: SavedTransfer) -> Bool {
         let root = saved.localAccess.accessRootURL
         let started = root.startAccessingSecurityScopedResource()
         defer { if started { root.stopAccessingSecurityScopedResource() } }
@@ -2528,16 +2680,17 @@ final class FilePierWorkspaceState: ObservableObject {
         switch saved.descriptor {
         case .uploadFile(let source, _): requiredLocalURL = source
         case .downloadFile(_, let destination): requiredLocalURL = destination
-        case .uploadBatch, .downloadBatch: return
+        case .uploadBatch, .downloadBatch: return false
         }
         guard FileManager.default.fileExists(atPath: requiredLocalURL.path) else {
             transferFeedback = TransferFeedback(
                 message: String(localized: "The local file or folder for this transfer is no longer available."), status: .failed)
-            return
+            return false
         }
-        restoredTransferIDs.remove(id)
-        recentTransfers.removeAll { $0.id == id }
-        clearTransferControl(for: id)
+        return true
+    }
+
+    private func launchSavedTransfer(_ saved: SavedTransfer) {
         switch saved.descriptor {
         case .uploadFile(let url, let destination):
             uploadLocalItems([url], from: nil, destinationOverride: destination,
@@ -2550,10 +2703,17 @@ final class FilePierWorkspaceState: ObservableObject {
         }
     }
 
-    private func finishPreparedDirectory(_ id: UUID) {
-        guard let activity = recentTransfers.first(where: { $0.id == id }) else { return }
-        replaceTransferActivity(id: id, with: .init(id: id, title: activity.title,
-            detail: activity.detail, progress: 1, status: .completed))
+    private func finishPreparedDirectory(_ id: UUID, title: String, detail: String) {
+        replaceTransferActivity(id: id, with: .init(id: id, title: title,
+            detail: detail, progress: 1, status: .completed))
+        updateTransferCancellationController(nil, for: id)
+    }
+
+    private func liveTransferControllers(for id: UUID) -> (TransferCancellationController, TransferPauseController)? {
+        guard let control = transferControls[id],
+              let cancellation = control.cancellationController,
+              let pause = control.pauseController else { return nil }
+        return (cancellation, pause)
     }
 
     private func prependTransferActivity(_ activity: TransferActivity) {
@@ -2572,13 +2732,14 @@ final class FilePierWorkspaceState: ObservableObject {
         recentTransfers[index] = updatedActivity
         if var saved = savedTransfers[id] {
             if updatedActivity.status != .failed { saved.progress = updatedActivity.progress }
-            savedTransfers[id] = saved
             if updatedActivity.status == .cancelled || (updatedActivity.status == .completed && !saved.isDirectory) {
                 savedTransfers[id] = nil
+            } else {
+                savedTransfers[id] = saved
             }
             persistTransferQueue(force: updatedActivity.status != .running)
         }
-        trimTransferHistory()
+        if updatedActivity.status.isTerminal { trimTransferHistory() }
     }
 
     private func trimTransferHistory() {
@@ -2713,10 +2874,10 @@ final class FilePierWorkspaceState: ObservableObject {
         let transferExecutionQueue = self.transferExecutionQueue
         let transferScheduler = transferCoordinator.scheduler
 
+        let removalGeneration = transferCoordinator.removalGeneration
         let sessionID = beginRemoteActivity()
         remoteWorkQueue.async {
             let startedAccess = localSecurityScopeRootURL?.startAccessingSecurityScopedResource() == true
-            defer { if startedAccess { localSecurityScopeRootURL?.stopAccessingSecurityScopedResource() } }
             var lastCopiedItemID: BrowserItem.ID?
             var copiedNames: [String] = []
             var cancelledNames: [String] = []
@@ -2732,6 +2893,7 @@ final class FilePierWorkspaceState: ObservableObject {
 
             if let batchActivityID {
                 DispatchQueue.main.async {
+                    guard self.transferCoordinator.removalGeneration == removalGeneration else { return }
                     self.prependTransferActivity(
                         .init(
                             id: batchActivityID,
@@ -2751,8 +2913,9 @@ final class FilePierWorkspaceState: ObservableObject {
                 }
             }
 
-            func refreshBatchActivity(status: TransferStatus = .running) {
-                guard let batchActivityID else { return }
+            let batchUpdates = TransferActivityUpdateThrottle()
+            func refreshBatchActivity() {
+                guard let batchActivityID, batchUpdates.shouldUpdate() else { return }
 
                 let queuedCount: Int
                 let successCount: Int
@@ -2780,7 +2943,7 @@ final class FilePierWorkspaceState: ObservableObject {
                                 failedCount: failedCount
                             ),
                             progress: queuedCount == 0 ? 0 : Double(successCount + cancelledCount + failedCount) / Double(queuedCount),
-                            status: status
+                            status: .running
                         )
                     )
                 }
@@ -2841,34 +3004,12 @@ final class FilePierWorkspaceState: ObservableObject {
                 }
             }
 
-            func enqueueUploadFile(at sourceURL: URL, to destination: RemoteLocation, record: SavedTransfer) {
-                let activityID = record.id
+            func enqueueUploadFile(
+                at sourceURL: URL, to destination: RemoteLocation, activityID: UUID,
+                cancellationController: TransferCancellationController, pauseController: TransferPauseController
+            ) {
                 let sourceName = sourceURL.lastPathComponent
-                let cancellationController = TransferCancellationController()
-                let pauseController = TransferPauseController()
-                recordQueuedBatchItem()
-
-                DispatchQueue.main.async {
-                    self.prependTransferActivity(
-                        .init(
-                            id: activityID,
-                            title: sourceName,
-                            detail: String(localized: "Queued for upload to \(destination.path)"),
-                            progress: 0,
-                            status: .queued
-                        )
-                    )
-                    self.setTransferControl(
-                        .init(
-                            cancellationController: cancellationController,
-                            pauseController: pauseController,
-                            retryDescriptor: .uploadFile(sourceURL: sourceURL, destination: destination),
-                            server: record.server
-                        ),
-                        for: activityID
-                    )
-                }
-
+                let progressUpdates = TransferActivityUpdateThrottle()
                 fileTransferGroup.enter()
                 transferScheduler.submit(on: transferExecutionQueue) {
                     defer {
@@ -2935,6 +3076,7 @@ final class FilePierWorkspaceState: ObservableObject {
                                             } catch {
                                                 cancellationController.cancel()
                                             }
+                                            guard snapshot.completedByteCount > 0, progressUpdates.shouldUpdate() else { return }
                                             DispatchQueue.main.async {
                                                 self.replaceTransferActivity(
                                                     id: activityID,
@@ -3033,22 +3175,26 @@ final class FilePierWorkspaceState: ObservableObject {
                 }
             }
 
-            func uploadTree(at sourceURL: URL, to destination: RemoteLocation, record: SavedTransfer) throws {
-                let resourceValues = try sourceURL.resourceValues(forKeys: [.isDirectoryKey])
-                if resourceValues.isDirectory == true {
-                    let activityID = record.id
-                    let directoryName = sourceURL.lastPathComponent
-                    recordQueuedBatchItem()
+            func uploadTree(at sourceURL: URL, to destination: RemoteLocation, record: SavedTransfer) {
+                let activityID = record.id
+                guard let (cancellationController, pauseController) = DispatchQueue.main.sync(execute: {
+                    self.liveTransferControllers(for: activityID)
+                }) else { return }
+                recordQueuedBatchItem()
+                guard record.isDirectory else {
+                    enqueueUploadFile(at: sourceURL, to: destination, activityID: activityID,
+                        cancellationController: cancellationController, pauseController: pauseController)
+                    return
+                }
+
+                let directoryName = sourceURL.lastPathComponent
+                do {
+                    try pauseController.waitWhilePaused(isCancelled: { cancellationController.isCancelled })
                     DispatchQueue.main.async {
-                        self.prependTransferActivity(
-                            .init(
-                                id: activityID,
-                                title: directoryName,
-                                detail: String(localized: "Creating folder on \(destination.path)"),
-                                progress: 0.2,
-                                status: .running
-                            )
-                        )
+                        self.replaceTransferActivity(id: activityID, with: .init(
+                            id: activityID, title: directoryName,
+                            detail: String(localized: "Creating folder on \(destination.path)"),
+                            progress: 0.2, status: .running))
                     }
 
                     let mutation: RemoteMutationResult
@@ -3061,61 +3207,51 @@ final class FilePierWorkspaceState: ObservableObject {
                     }
                     let nestedLocation = clientBox.client.makeLocation(for: URL(fileURLWithPath: mutation.remoteItemID))
                     DispatchQueue.main.sync {
+                        guard self.savedTransfers[activityID] != nil else { return }
                         self.savedTransfers[activityID]?.preparedRemoteDirectory = nestedLocation
                         self.persistTransferQueue()
                     }
-                    recordSuccess(
-                        name: mutation.destinationName,
-                        itemID: mutation.remoteItemID
-                    )
-
-                    DispatchQueue.main.async {
-                        self.replaceTransferActivity(
-                            id: activityID,
-                            with: .init(
-                                id: activityID,
-                                title: mutation.destinationName,
-                                detail: String(localized: "Created folder on Remote"),
-                                progress: 1.0,
-                                status: .running
-                            )
-                        )
-                    }
-
+                    try pauseController.waitWhilePaused(isCancelled: { cancellationController.isCancelled })
                     let childURLs = try withScopedLocalAccess(sourceURL) {
                         try sortedChildURLs(in: sourceURL)
                     }
-                    let children = DispatchQueue.main.sync {
+                    let children = try self.planTransferChildren(
+                        pauseController: pauseController, cancellationController: cancellationController
+                    ) {
                         let children = self.planUploads(childURLs, to: nestedLocation, server: record.server,
                             access: record.localAccess, policy: resolvedConflictPolicy, replacing: activityID)
-                        self.finishPreparedDirectory(activityID)
+                        self.finishPreparedDirectory(activityID, title: mutation.destinationName,
+                            detail: String(localized: "Created folder on Remote"))
                         return children
                     }
+                    recordSuccess(name: mutation.destinationName, itemID: mutation.remoteItemID)
                     for (childURL, childRecord) in zip(childURLs, children) {
-                        try uploadTree(at: childURL, to: nestedLocation, record: childRecord)
+                        uploadTree(at: childURL, to: nestedLocation, record: childRecord)
                     }
-                    return
-                }
-
-                enqueueUploadFile(at: sourceURL, to: destination, record: record)
-            }
-
-            for (sourceURL, record) in zip(sourceURLs, records) {
-                do {
-                    try uploadTree(at: sourceURL, to: remoteLocation, record: record)
                 } catch {
-                    if isTransferCancellationError(error) {
-                        recordCancellation(name: sourceURL.lastPathComponent)
+                    let cancelled = cancellationController.isCancelled || isTransferCancellationError(error)
+                    if cancelled {
+                        recordCancellation(name: directoryName)
                     } else {
                         recordFailure(error.localizedDescription)
                         recordFailedSourceURL(sourceURL)
                     }
+                    DispatchQueue.main.async {
+                        self.replaceTransferActivity(id: activityID, with: .init(
+                            id: activityID, title: directoryName,
+                            detail: cancelled ? String(localized: "Transfer cancelled.") : error.localizedDescription,
+                            progress: 1, status: cancelled ? .cancelled : .failed))
+                        self.updateTransferCancellationController(nil, for: activityID)
+                    }
                 }
             }
 
-            fileTransferGroup.wait()
+            for (sourceURL, record) in zip(sourceURLs, records) {
+                uploadTree(at: sourceURL, to: remoteLocation, record: record)
+            }
 
-            DispatchQueue.main.async {
+            fileTransferGroup.notify(queue: .main) {
+                defer { if startedAccess { localSecurityScopeRootURL?.stopAccessingSecurityScopedResource() } }
                 self.endRemoteActivity(for: sessionID)
                 if self.isCurrentRemoteSession(sessionID) {
                     if let sourcePane {
@@ -3124,17 +3260,19 @@ final class FilePierWorkspaceState: ObservableObject {
                     self.reloadRemoteDirectoryAsync(selecting: lastCopiedItemID, preservingSelection: true)
                 }
 
-                        if let batchActivityID {
-                            let batchStatus: TransferStatus
-                            let batchMessage: String
+                guard self.transferCoordinator.removalGeneration == removalGeneration else { return }
 
-                            if !failedSourceURLs.isEmpty {
-                                batchStatus = .failed
-                                batchMessage = transferBatchDetail(
-                                    operation: String(localized: "Upload"),
-                                    successCount: copiedNames.count,
-                                    cancelledCount: cancelledNames.count,
-                                    failedCount: failedSourceURLs.count
+                if let batchActivityID {
+                    let batchStatus: TransferStatus
+                    let batchMessage: String
+
+                    if !failedSourceURLs.isEmpty {
+                        batchStatus = .failed
+                        batchMessage = transferBatchDetail(
+                            operation: String(localized: "Upload"),
+                            successCount: copiedNames.count,
+                            cancelledCount: cancelledNames.count,
+                            failedCount: failedSourceURLs.count
                         )
                         self.setTransferControl(
                             .init(
@@ -3226,10 +3364,10 @@ final class FilePierWorkspaceState: ObservableObject {
         let transferExecutionQueue = self.transferExecutionQueue
         let transferScheduler = transferCoordinator.scheduler
 
+        let removalGeneration = transferCoordinator.removalGeneration
         let sessionID = beginRemoteActivity()
         remoteWorkQueue.async {
             let startedAccess = localAccessURL?.startAccessingSecurityScopedResource() == true
-            defer { if startedAccess { localAccessURL?.stopAccessingSecurityScopedResource() } }
             var lastCopiedItemID: BrowserItem.ID?
             var copiedNames: [String] = []
             var cancelledNames: [String] = []
@@ -3245,6 +3383,7 @@ final class FilePierWorkspaceState: ObservableObject {
 
             if let batchActivityID {
                 DispatchQueue.main.async {
+                    guard self.transferCoordinator.removalGeneration == removalGeneration else { return }
                     self.prependTransferActivity(
                         .init(
                             id: batchActivityID,
@@ -3264,8 +3403,9 @@ final class FilePierWorkspaceState: ObservableObject {
                 }
             }
 
-            func refreshBatchActivity(status: TransferStatus = .running) {
-                guard let batchActivityID else { return }
+            let batchUpdates = TransferActivityUpdateThrottle()
+            func refreshBatchActivity() {
+                guard let batchActivityID, batchUpdates.shouldUpdate() else { return }
 
                 let queuedCount: Int
                 let successCount: Int
@@ -3293,7 +3433,7 @@ final class FilePierWorkspaceState: ObservableObject {
                                 failedCount: failedCount
                             ),
                             progress: queuedCount == 0 ? 0 : Double(successCount + cancelledCount + failedCount) / Double(queuedCount),
-                            status: status
+                            status: .running
                         )
                     )
                 }
@@ -3336,76 +3476,48 @@ final class FilePierWorkspaceState: ObservableObject {
                 refreshBatchActivity()
             }
 
-            func downloadTree(_ item: BrowserItem, into directoryURL: URL, record: SavedTransfer) throws {
+            func downloadTree(_ item: BrowserItem, into directoryURL: URL, record: SavedTransfer) {
                 let activityID = record.id
                 let activityTitle = item.name
-                let cancellationController = item.isDirectory ? nil : TransferCancellationController()
-                let pauseController = item.isDirectory ? nil : TransferPauseController()
+                guard let (cancellationController, pauseController) = DispatchQueue.main.sync(execute: {
+                    self.liveTransferControllers(for: activityID)
+                }) else { return }
                 recordQueuedBatchItem()
-
-                DispatchQueue.main.async {
-                    self.prependTransferActivity(
-                        .init(
-                            id: activityID,
-                            title: activityTitle,
-                            detail: item.isDirectory
-                                ? String(localized: "Preparing folder for download")
-                                : String(localized: "Queued for download to \(directoryURL.lastPathComponent)"),
-                            progress: item.isDirectory ? 0.2 : 0,
-                            status: item.isDirectory ? .running : .queued
-                        )
-                    )
-                    if let cancellationController {
-                        self.setTransferControl(
-                            .init(
-                                cancellationController: cancellationController,
-                                pauseController: pauseController,
-                                retryDescriptor: .downloadFile(item: item, destinationDirectoryURL: directoryURL),
-                                server: record.server
-                            ),
-                            for: activityID
-                        )
-                    }
-                }
 
                 do {
                     if item.isDirectory {
+                        try pauseController.waitWhilePaused(isCancelled: { cancellationController.isCancelled })
+                        DispatchQueue.main.async {
+                            self.replaceTransferActivity(id: activityID, with: .init(
+                                id: activityID, title: activityTitle,
+                                detail: String(localized: "Preparing folder for download"),
+                                progress: 0.2, status: .running))
+                        }
                         let destinationURL = try record.preparedLocalDirectory ?? localFileTransfer.createDirectory(
                             named: item.name, in: directoryURL, conflictPolicy: resolvedConflictPolicy)
                         DispatchQueue.main.sync {
+                            guard self.savedTransfers[activityID] != nil else { return }
                             self.savedTransfers[activityID]?.preparedLocalDirectory = destinationURL
                             self.persistTransferQueue()
                         }
-                        recordSuccess(
-                            name: destinationURL.lastPathComponent,
-                            itemID: destinationURL.path(percentEncoded: false)
-                        )
-
-                        DispatchQueue.main.async {
-                            self.replaceTransferActivity(
-                                id: activityID,
-                                with: .init(
-                                    id: activityID,
-                                    title: destinationURL.lastPathComponent,
-                                    detail: String(localized: "Created folder in Local"),
-                                    progress: 1.0,
-                                    status: .running
-                                )
-                            )
-                        }
-
+                        try pauseController.waitWhilePaused(isCancelled: { cancellationController.isCancelled })
                         let location = clientBox.client.makeLocation(for: URL(fileURLWithPath: item.pathDescription))
                         let snapshot = try clientBox.client.loadDirectorySnapshot(in: location)
-                        let children = DispatchQueue.main.sync {
+                        let children = try self.planTransferChildren(
+                            pauseController: pauseController, cancellationController: cancellationController
+                        ) {
                             let children = self.planDownloads(snapshot.items, into: destinationURL, server: record.server,
                                 access: record.localAccess, policy: resolvedConflictPolicy, replacing: activityID)
-                            self.finishPreparedDirectory(activityID)
+                            self.finishPreparedDirectory(activityID, title: destinationURL.lastPathComponent,
+                                detail: String(localized: "Created folder in Local"))
                             return children
                         }
+                        recordSuccess(name: destinationURL.lastPathComponent, itemID: destinationURL.path(percentEncoded: false))
                         for (child, childRecord) in zip(snapshot.items, children) {
-                            try downloadTree(child, into: destinationURL, record: childRecord)
+                            downloadTree(child, into: destinationURL, record: childRecord)
                         }
                     } else {
+                        let progressUpdates = TransferActivityUpdateThrottle()
                         fileTransferGroup.enter()
                         transferScheduler.submit(on: transferExecutionQueue) {
                             defer {
@@ -3413,7 +3525,7 @@ final class FilePierWorkspaceState: ObservableObject {
                             }
 
                             do {
-                                if cancellationController?.isCancelled == true {
+                                if cancellationController.isCancelled {
                                     recordCancellation(name: activityTitle)
                                     DispatchQueue.main.async {
                                         self.replaceTransferActivity(
@@ -3431,7 +3543,7 @@ final class FilePierWorkspaceState: ObservableObject {
                                     return
                                 }
 
-                                try pauseController?.waitWhilePaused(isCancelled: { cancellationController?.isCancelled == true })
+                                try pauseController.waitWhilePaused(isCancelled: { cancellationController.isCancelled })
 
                                 let totalByteCount = item.byteCount
                                 DispatchQueue.main.async {
@@ -3458,10 +3570,11 @@ final class FilePierWorkspaceState: ObservableObject {
                                     conflictPolicy: resolvedConflictPolicy,
                                     progress: { snapshot in
                                         do {
-                                            try pauseController?.waitWhilePaused(isCancelled: { cancellationController?.isCancelled == true })
+                                            try pauseController.waitWhilePaused(isCancelled: { cancellationController.isCancelled })
                                         } catch {
-                                            cancellationController?.cancel()
+                                            cancellationController.cancel()
                                         }
+                                        guard snapshot.completedByteCount > 0, progressUpdates.shouldUpdate() else { return }
                                         DispatchQueue.main.async {
                                             self.replaceTransferActivity(
                                                 id: activityID,
@@ -3478,7 +3591,7 @@ final class FilePierWorkspaceState: ObservableObject {
                                             )
                                         }
                                     },
-                                    isCancelled: { cancellationController?.isCancelled == true }
+                                    isCancelled: { cancellationController.isCancelled }
                                 )
                                 recordSuccess(
                                     name: result.destinationURL.lastPathComponent,
@@ -3585,26 +3698,18 @@ final class FilePierWorkspaceState: ObservableObject {
             }
 
             for (item, record) in zip(items, records) {
-                do {
-                    try downloadTree(item, into: localDirectoryURL, record: record)
-                } catch {
-                    if isTransferCancellationError(error) {
-                        recordCancellation(name: item.name)
-                    } else {
-                        recordFailure(error.localizedDescription)
-                        recordFailedItem(item)
-                    }
-                }
+                downloadTree(item, into: localDirectoryURL, record: record)
             }
 
-            fileTransferGroup.wait()
-
-            DispatchQueue.main.async {
+            fileTransferGroup.notify(queue: .main) {
+                defer { if startedAccess { localAccessURL?.stopAccessingSecurityScopedResource() } }
                 self.endRemoteActivity(for: sessionID)
                 if self.isCurrentRemoteSession(sessionID) {
                     self.reloadDirectory(in: .local, selecting: lastCopiedItemID, preservingSelection: true)
                     self.refreshRemoteDirectory()
                 }
+
+                guard self.transferCoordinator.removalGeneration == removalGeneration else { return }
 
                 if let batchActivityID {
                     let batchStatus: TransferStatus

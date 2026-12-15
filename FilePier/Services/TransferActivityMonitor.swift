@@ -1,5 +1,21 @@
 import Foundation
 
+/// Progress callbacks can arrive for every chunk. Pause and cancellation still
+/// run on every callback, while each transfer reports progress at most ten times a second.
+nonisolated final class TransferActivityUpdateThrottle: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lastUpdate = -Double.infinity
+
+    func shouldUpdate() -> Bool {
+        lock.withLock {
+            let now = ProcessInfo.processInfo.systemUptime
+            guard now - lastUpdate >= 0.1 else { return false }
+            lastUpdate = now
+            return true
+        }
+    }
+}
+
 /// Measures inactivity, excluding time spent in a progress callback (which may
 /// deliberately block while the user pauses a transfer).
 nonisolated final class TransferActivityMonitor: @unchecked Sendable {
