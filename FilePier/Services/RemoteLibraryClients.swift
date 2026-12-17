@@ -16,7 +16,7 @@ enum RemoteClientError: LocalizedError {
         case .requestFailed(let details):
             return details
         case .operationTimedOut(let operation, let seconds):
-            return "\(operation) timed out after \(Int(seconds)) seconds."
+            return String(localized: "\(operation) timed out after \(Int(seconds)) seconds.")
         }
     }
 }
@@ -36,7 +36,7 @@ private func readSecurityScopedTextFile(at selectedURL: URL, bookmarkData: Data?
     let didStartAccess = scopeURL.startAccessingSecurityScopedResource()
     guard didStartAccess else {
         throw RemoteClientError.requestFailed(
-            details: "FilePier no longer has permission to read the selected SSH key. Choose the key file again to grant access."
+            details: String(localized: "FilePier no longer has permission to read the selected SSH key. Choose the key file again to grant access.")
         )
     }
     defer {
@@ -864,7 +864,7 @@ final class S3HTTPSession: NSObject {
             task,
             delegate: delegate,
             timeout: Self.fileTransferTimeout,
-            operationDescription: "Uploading \(localURL.lastPathComponent)",
+            operationDescription: String(localized: "Uploading \(localURL.lastPathComponent)"),
             isCancelled: isCancelled
         )
         progress?(.init(completedByteCount: contentLength, totalByteCount: contentLength))
@@ -899,7 +899,7 @@ final class S3HTTPSession: NSObject {
             task,
             delegate: delegate,
             timeout: Self.fileTransferTimeout,
-            operationDescription: "Downloading \(destinationURL.lastPathComponent)",
+            operationDescription: String(localized: "Downloading \(destinationURL.lastPathComponent)"),
             isCancelled: isCancelled
         )
     }
@@ -907,7 +907,7 @@ final class S3HTTPSession: NSObject {
     func createDirectory(bucket: String, prefix: String?) throws {
         _ = try validatedEndpointURL()
         guard let prefix else {
-            throw RemoteClientError.requestFailed(details: "S3 buckets are managed outside this app; create a folder inside an existing bucket.")
+            throw RemoteClientError.requestFailed(details: String(localized: "S3 buckets are managed outside this app; create a folder inside an existing bucket."))
         }
 
         let key = prefix.hasSuffix("/") ? prefix : prefix + "/"
@@ -954,7 +954,7 @@ final class S3HTTPSession: NSObject {
     func deletePrefix(bucket: String, prefix: String?) throws {
         _ = try validatedEndpointURL()
         guard let prefix else {
-            throw RemoteClientError.requestFailed(details: "Bucket deletion is not supported from this app.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Bucket deletion is not supported from this app."))
         }
 
         let objects = try listObjectsRecursively(bucket: bucket, prefix: prefix)
@@ -975,21 +975,21 @@ final class S3HTTPSession: NSObject {
                 if allowRootBucket {
                     return (bucket, nil)
                 }
-                throw RemoteClientError.requestFailed(details: "Choose a folder inside the bucket before creating a subfolder.")
+                throw RemoteClientError.requestFailed(details: String(localized: "Choose a folder inside the bucket before creating a subfolder."))
             }
             let prefix = normalizedPath
                 .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             return (bucket, prefix.isEmpty ? nil : prefix + "/")
         case .service:
             guard normalizedPath != "/" else {
-                throw RemoteClientError.requestFailed(details: "Choose a bucket before creating a folder.")
+                throw RemoteClientError.requestFailed(details: String(localized: "Choose a bucket before creating a folder."))
             }
 
             let components = normalizedPath
                 .split(separator: "/", omittingEmptySubsequences: true)
                 .map(String.init)
             guard let bucket = components.first, !bucket.isEmpty else {
-                throw RemoteClientError.requestFailed(details: "The S3 path is missing a bucket name.")
+                throw RemoteClientError.requestFailed(details: String(localized: "The S3 path is missing a bucket name."))
             }
 
             let remainder = Array(components.dropFirst())
@@ -1042,7 +1042,7 @@ final class S3HTTPSession: NSObject {
         case .bucket(let bucket):
             let key = normalizedPath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             guard !key.isEmpty else {
-                throw RemoteClientError.requestFailed(details: "The S3 object key is empty for the current bucket endpoint.")
+                throw RemoteClientError.requestFailed(details: String(localized: "The S3 object key is empty for the current bucket endpoint."))
             }
             return (bucket, key)
         case .service:
@@ -1050,13 +1050,13 @@ final class S3HTTPSession: NSObject {
                 .split(separator: "/", omittingEmptySubsequences: true)
                 .map(String.init)
             guard components.count >= 2 else {
-                throw RemoteClientError.requestFailed(details: "The S3 object path must include both bucket and object key.")
+                throw RemoteClientError.requestFailed(details: String(localized: "The S3 object path must include both bucket and object key."))
             }
 
             let bucket = components[0]
             let key = components.dropFirst().joined(separator: "/")
             guard !bucket.isEmpty, !key.isEmpty else {
-                throw RemoteClientError.requestFailed(details: "The S3 object path is invalid.")
+                throw RemoteClientError.requestFailed(details: String(localized: "The S3 object path is invalid."))
             }
             return (bucket, key)
         }
@@ -1092,7 +1092,7 @@ final class S3HTTPSession: NSObject {
             let response = try S3ListObjectsXMLParser.parse(data: data)
             let bucket = document.firstValue(named: "Name") ?? bucketNameFromEndpoint
             guard let bucket, !bucket.isEmpty else {
-                throw RemoteClientError.requestFailed(details: "Connected to a bucket endpoint, but the bucket name could not be determined.")
+                throw RemoteClientError.requestFailed(details: String(localized: "Connected to a bucket endpoint, but the bucket name could not be determined."))
             }
             setRootMode(.bucket(bucket))
             return .bucket(bucket: bucket, response: response)
@@ -1247,7 +1247,7 @@ final class S3HTTPSession: NSObject {
         }
 
         guard let response = delegate.response as? HTTPURLResponse else {
-            throw RemoteClientError.requestFailed(details: "The S3 server returned an invalid HTTP response.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The S3 server returned an invalid HTTP response."))
         }
 
         guard (200...299).contains(response.statusCode) else {
@@ -1256,7 +1256,7 @@ final class S3HTTPSession: NSObject {
             let details = bodyText?.isEmpty == false
                 ? bodyText!
                 : HTTPURLResponse.localizedString(forStatusCode: response.statusCode)
-            throw RemoteClientError.requestFailed(details: "S3 request failed (\(response.statusCode)): \(details)")
+            throw RemoteClientError.requestFailed(details: String(localized: "S3 request failed (\(response.statusCode)): \(details)"))
         }
 
         return (delegate.receivedData, response)
@@ -1272,17 +1272,17 @@ final class S3HTTPSession: NSObject {
     ) throws -> URLRequest {
         let endpointURL = try validatedEndpointURL()
         guard !config.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw RemoteClientError.requestFailed(details: "The Access Key field is empty.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The Access Key field is empty."))
         }
         guard let secret = config.password, !secret.isEmpty else {
-            throw RemoteClientError.requestFailed(details: "The Secret Key field is empty.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The Secret Key field is empty."))
         }
 
         var components = URLComponents(url: endpointURL, resolvingAgainstBaseURL: false)
         components?.percentEncodedPath = endpointURL.path + encodedPath(path)
         components?.queryItems = queryItems.isEmpty ? nil : queryItems
         guard let url = components?.url else {
-            throw RemoteClientError.requestFailed(details: "Failed to build the S3 request URL.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Failed to build the S3 request URL."))
         }
 
         let amzDate = Self.amzDateFormatter.string(from: date)
@@ -1554,7 +1554,7 @@ final class S3HTTPSession: NSObject {
             let timeFormatter = DateFormatter()
             timeFormatter.timeStyle = .short
             timeFormatter.dateStyle = .none
-            return "\(String(localized: "Today")), \(timeFormatter.string(from: date))"
+            return String(localized: "Today, \(timeFormatter.string(from: date))")
         }
 
         if Calendar.current.isDateInYesterday(date) {
@@ -1688,7 +1688,7 @@ final class WebDAVHTTPSession: NSObject {
             task,
             delegate: delegate,
             timeout: Self.fileTransferTimeout,
-            operationDescription: "Uploading \(localURL.lastPathComponent)",
+            operationDescription: String(localized: "Uploading \(localURL.lastPathComponent)"),
             isCancelled: isCancelled,
             acceptedStatusCodes: [200, 201, 204]
         )
@@ -1714,7 +1714,7 @@ final class WebDAVHTTPSession: NSObject {
             task,
             delegate: delegate,
             timeout: Self.fileTransferTimeout,
-            operationDescription: "Downloading \(destinationURL.lastPathComponent)",
+            operationDescription: String(localized: "Downloading \(destinationURL.lastPathComponent)"),
             isCancelled: isCancelled,
             acceptedStatusCodes: [200]
         )
@@ -2377,7 +2377,7 @@ private enum WebDAVPROPFINDXMLParser {
             let timeFormatter = DateFormatter()
             timeFormatter.timeStyle = .short
             timeFormatter.dateStyle = .none
-            return "\(String(localized: "Today")), \(timeFormatter.string(from: date))"
+            return String(localized: "Today, \(timeFormatter.string(from: date))")
         }
 
         if Calendar.current.isDateInYesterday(date) {
@@ -2403,7 +2403,7 @@ private struct XMLNodeDocument {
         let parser = XMLParser(data: data)
         parser.delegate = delegate
         guard parser.parse(), let root = delegate.root else {
-            let details = parser.parserError?.localizedDescription ?? "Failed to parse XML."
+            let details = parser.parserError?.localizedDescription ?? String(localized: "Failed to parse XML.")
             throw RemoteClientError.requestFailed(details: details)
         }
         return XMLNodeDocument(root: root)
@@ -2510,7 +2510,7 @@ private func localFileByteCount(for url: URL) throws -> Int64 {
     throw NSError(
         domain: "S3HTTPSession",
         code: CocoaError.fileReadUnknown.rawValue,
-        userInfo: [NSLocalizedDescriptionKey: "Unable to determine file size for \(url.lastPathComponent)."]
+        userInfo: [NSLocalizedDescriptionKey: String(localized: "Unable to determine file size for \(url.lastPathComponent).")]
     )
 }
 
@@ -2555,7 +2555,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
     }
 
     func loadDirectorySnapshot(in location: RemoteLocation) throws -> RemoteDirectorySnapshot {
-        try withConnectedSFTP(timeout: Self.directoryTimeout, operationDescription: "Loading remote directory") { sftp in
+        try withConnectedSFTP(timeout: Self.directoryTimeout, operationDescription: String(localized: "Loading remote directory")) { sftp in
             let homePath = try await sftp.getRealPath(atPath: ".")
             let targetPath = try await sftp.getRealPath(atPath: location.remotePath)
 
@@ -2588,7 +2588,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
         let remoteDirectory = (remotePath as NSString).deletingLastPathComponent
         let partialPath = (remoteDirectory as NSString).appendingPathComponent(
             ResumableTransferIdentity.partialName([remotePath, identity]))
-        try withTransferSFTP(operationDescription: "Uploading \(localURL.lastPathComponent)", isCancelled: isCancelled) { sftp, activity in
+        try withTransferSFTP(operationDescription: String(localized: "Uploading \(localURL.lastPathComponent)"), isCancelled: isCancelled) { sftp, activity in
             let lease = try TransferDestinationLease.acquire("upload:\(self.config.normalizedHost):\(self.config.port):\(self.config.username):\(remotePath)")
             defer { lease.release() }
             let localHandle = try FileHandle(forReadingFrom: localURL)
@@ -2620,7 +2620,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
                         try await remoteFile.write(buffer, at: offset)
                     })
                 guard try ResumableTransferIdentity.localFile(localURL) == identity else {
-                    throw RemoteClientError.requestFailed(details: "Source file changed during upload. Retry to transfer the new version.")
+                    throw RemoteClientError.requestFailed(details: String(localized: "Source file changed during upload. Retry to transfer the new version."))
                 }
             }
             try Task.checkCancellation()
@@ -2647,13 +2647,13 @@ private final class CitadelSFTPSession: @unchecked Sendable {
         progress: (@Sendable (TransferProgressSnapshot) -> Void)?,
         isCancelled: (@Sendable () -> Bool)?
     ) throws {
-        try withTransferSFTP(operationDescription: "Downloading \(destinationURL.lastPathComponent)", isCancelled: isCancelled) { sftp, activity in
+        try withTransferSFTP(operationDescription: String(localized: "Downloading \(destinationURL.lastPathComponent)"), isCancelled: isCancelled) { sftp, activity in
             let lease = try TransferDestinationLease.acquire("download:\(destinationURL.standardizedFileURL.path)")
             defer { lease.release() }
             let partialURL = try await sftp.withFile(filePath: remotePath, flags: .read) { remoteFile in
                 let attributes = try await remoteFile.readAttributes()
                 guard let total = attributes.size else {
-                    throw RemoteClientError.requestFailed(details: "The SFTP server did not return the file size.")
+                    throw RemoteClientError.requestFailed(details: String(localized: "The SFTP server did not return the file size."))
                 }
                 let modified = attributes.accessModificationTime?.modificationTime
                 // Without a source version, do not reuse an earlier partial file.
@@ -2694,7 +2694,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
                 let finalAttributes = try await remoteFile.readAttributes()
                 guard finalAttributes.size == attributes.size,
                       finalAttributes.accessModificationTime?.modificationTime == modified else {
-                    throw RemoteClientError.requestFailed(details: "Remote file changed during download. Retry to transfer the new version.")
+                    throw RemoteClientError.requestFailed(details: String(localized: "Remote file changed during download. Retry to transfer the new version."))
                 }
                 return stagingURL
             }
@@ -2720,7 +2720,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
             _ = try await self.connectIfNeeded()
             try Task.checkCancellation()
             guard let ssh = self.withLock({ self.sshClient }) else {
-                throw RemoteClientError.requestFailed(details: "SSH connection is unavailable.")
+                throw RemoteClientError.requestFailed(details: String(localized: "SSH connection is unavailable."))
             }
             // Each transfer owns a subsystem channel so a stalled/cancelled task
             // can be closed without interrupting browsing or another transfer.
@@ -2738,19 +2738,19 @@ private final class CitadelSFTPSession: @unchecked Sendable {
     }
 
     func createDirectory(at remotePath: String) throws {
-        try withConnectedSFTP(timeout: Self.mutationTimeout, operationDescription: "Creating remote folder") { sftp in
+        try withConnectedSFTP(timeout: Self.mutationTimeout, operationDescription: String(localized: "Creating remote folder")) { sftp in
             try await sftp.createDirectory(atPath: remotePath)
         }
     }
 
     func renameItem(at remotePath: String, to destinationPath: String) throws {
-        try withConnectedSFTP(timeout: Self.mutationTimeout, operationDescription: "Renaming remote item") { sftp in
+        try withConnectedSFTP(timeout: Self.mutationTimeout, operationDescription: String(localized: "Renaming remote item")) { sftp in
             try await sftp.rename(at: remotePath, to: destinationPath)
         }
     }
 
     func deleteItem(at remotePath: String, isDirectory: Bool, recursively: Bool) throws {
-        try withConnectedSFTP(timeout: Self.mutationTimeout, operationDescription: "Deleting remote item") { sftp in
+        try withConnectedSFTP(timeout: Self.mutationTimeout, operationDescription: String(localized: "Deleting remote item")) { sftp in
             if isDirectory {
                 if recursively {
                     try await self.deleteDirectoryRecursively(at: remotePath, using: sftp)
@@ -2803,7 +2803,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
             throw normalizedError(error)
         }
         let connectionTimeout = Self.connectionTimeout
-        let connectionOperation = "Connecting to \(config.normalizedHost)"
+        let connectionOperation = String(localized: "Connecting to \(config.normalizedHost)")
         let authenticationMethod: SSHAuthenticationMethod
         do {
             authenticationMethod = try self.authenticationMethod()
@@ -2832,7 +2832,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
                 }
 
                 guard let firstResult = try await group.next() else {
-                    throw RemoteClientError.requestFailed(details: "Citadel did not return a connection result.")
+                    throw RemoteClientError.requestFailed(details: String(localized: "Citadel did not return a connection result."))
                 }
                 group.cancelAll()
                 return firstResult
@@ -2884,7 +2884,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
         }
 
         guard let result = box.result else {
-            throw RemoteClientError.requestFailed(details: "Citadel operation did not produce a result.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Citadel operation did not produce a result."))
         }
         do {
             return try result.get()
@@ -2910,7 +2910,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
             return RemoteClientError.requestFailed(details: detailedMessage)
         }
         if localizedMessage.isEmpty || localizedMessage == "The operation couldn’t be completed." {
-            return RemoteClientError.requestFailed(details: "The remote server did not complete the SFTP request.")
+            return RemoteClientError.requestFailed(details: String(localized: "The remote server did not complete the SFTP request."))
         }
         return RemoteClientError.requestFailed(details: localizedMessage)
     }
@@ -2921,42 +2921,42 @@ private final class CitadelSFTPSession: @unchecked Sendable {
         let endpointSummary = "\(host):\(config.port)"
 
         if config.hostRequiresNormalization {
-            return "Invalid host format. Use only the hostname in the Host field, for example \(host), not \(config.host)."
+            return String(localized: "Invalid host format. Use only the hostname in the Host field, for example \(host), not \(config.host).")
         }
 
         if lowercased.contains("authentication") || lowercased.contains("auth fail") || lowercased.contains("unable to authenticate") {
-            return "SFTP authentication failed for \(config.username)@\(endpointSummary). Verify the selected authentication method, account, and SSH key or password."
+            return String(localized: "SFTP authentication failed for \(config.username)@\(endpointSummary). Verify the selected authentication method, account, and SSH key or password.")
         }
 
         if lowercased.contains("sshclienterror error 4") || lowercased.contains("allauthenticationoptionsfailed") {
             if config.authenticationMode == .sshKey {
-                return "SSH key authentication was rejected by \(endpointSummary). Verify that the server accepts this user key, the username matches, and the server allows RSA public key login for this account."
+                return String(localized: "SSH key authentication was rejected by \(endpointSummary). Verify that the server accepts this user key, the username matches, and the server allows RSA public key login for this account.")
             }
-            return "Password authentication was rejected by \(endpointSummary). Verify the username and password."
+            return String(localized: "Password authentication was rejected by \(endpointSummary). Verify the username and password.")
         }
 
         if lowercased.contains("sshclienterror error 1") || lowercased.contains("unsupportedprivatekeyauthentication") {
-            return "The SSH server at \(endpointSummary) does not accept public key authentication for this session, or it rejected the offered key algorithm."
+            return String(localized: "The SSH server at \(endpointSummary) does not accept public key authentication for this session, or it rejected the offered key algorithm.")
         }
 
         if lowercased.contains("connection refused") {
-            return "Connection to \(endpointSummary) was refused. Verify that the SSH/SFTP service is listening on that host and port."
+            return String(localized: "Connection to \(endpointSummary) was refused. Verify that the SSH/SFTP service is listening on that host and port.")
         }
 
         if lowercased.contains("timed out") || lowercased.contains("timeout") {
-            return "Connection to \(endpointSummary) timed out. Verify the host, port, network reachability, and any firewall rules."
+            return String(localized: "Connection to \(endpointSummary) timed out. Verify the host, port, network reachability, and any firewall rules.")
         }
 
         if lowercased.contains("no route to host") || lowercased.contains("network is unreachable") {
-            return "Cannot reach \(endpointSummary). Verify the host, port, and network route."
+            return String(localized: "Cannot reach \(endpointSummary). Verify the host, port, and network route.")
         }
 
         if lowercased.contains("name or service not known") || lowercased.contains("nodename nor servname") || lowercased.contains("unknown host") {
-            return "The host \(host) could not be resolved. Check the Host field and DNS."
+            return String(localized: "The host \(host) could not be resolved. Check the Host field and DNS.")
         }
 
         if lowercased.contains("disconnected error 1") || lowercased.contains("clienthandshakehandler") {
-            return "SSH handshake failed before the SFTP session was established for \(config.username)@\(endpointSummary). Verify the host, port, username, and selected password or SSH key."
+            return String(localized: "SSH handshake failed before the SFTP session was established for \(config.username)@\(endpointSummary). Verify the host, port, username, and selected password or SSH key.")
         }
 
         return nil
@@ -2967,7 +2967,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
         case .password:
             let password = config.password ?? ""
             guard !password.isEmpty else {
-                throw RemoteClientError.requestFailed(details: "SFTP password is required when password authentication is selected.")
+                throw RemoteClientError.requestFailed(details: String(localized: "SFTP password is required when password authentication is selected."))
             }
             return SSHAuthenticationMethod.passwordBased(
                 username: config.username,
@@ -2981,7 +2981,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
     private func loadSSHKeyAuthenticationMethod() throws -> SSHAuthenticationMethod {
         let trimmedPath = (config.privateKeyPath ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedPath.isEmpty else {
-            throw RemoteClientError.requestFailed(details: "Select a private key file for SSH key authentication.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Select a private key file for SSH key authentication."))
         }
 
         let keyURL = URL(fileURLWithPath: expandingCurrentUserHomeDirectory(in: trimmedPath))
@@ -3007,9 +3007,9 @@ private final class CitadelSFTPSession: @unchecked Sendable {
                     privateKey: try Curve25519.Signing.PrivateKey(sshEd25519: keyContents, decryptionKey: passphraseData)
                 )
             case .ecdsaP256, .ecdsaP384, .ecdsaP521:
-                throw RemoteClientError.requestFailed(details: "OpenSSH ECDSA private keys are not supported by the current SFTP adapter. Export the key as PEM or use an RSA/ED25519 OpenSSH key.")
+                throw RemoteClientError.requestFailed(details: String(localized: "OpenSSH ECDSA private keys are not supported by the current SFTP adapter. Export the key as PEM or use an RSA/ED25519 OpenSSH key."))
             default:
-                throw RemoteClientError.requestFailed(details: "Unsupported OpenSSH private key type for SFTP authentication.")
+                throw RemoteClientError.requestFailed(details: String(localized: "Unsupported OpenSSH private key type for SFTP authentication."))
             }
         }
 
@@ -3027,7 +3027,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
             return auth
         }
 
-        throw RemoteClientError.requestFailed(details: "Unsupported private key format. Use a PEM RSA/ECDSA key or an OpenSSH RSA/ED25519 private key.")
+        throw RemoteClientError.requestFailed(details: String(localized: "Unsupported private key format. Use a PEM RSA/ECDSA key or an OpenSSH RSA/ED25519 private key."))
     }
 
     private func pemECDSAAuthenticationMethod(from pem: String) throws -> SSHAuthenticationMethod? {
@@ -3115,7 +3115,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
 
         guard status == errSecSuccess else {
             if status == errSecPassphraseRequired {
-                throw RemoteClientError.requestFailed(details: "This RSA private key is encrypted. Enter the key passphrase in the Key Passphrase field and try again.")
+                throw RemoteClientError.requestFailed(details: String(localized: "This RSA private key is encrypted. Enter the key passphrase in the Key Passphrase field and try again."))
             }
             if isRSAPrivateKeyPEM(pem) {
                 throw rsaPEMImportError(status: status, passphrase: passphrase)
@@ -3154,15 +3154,15 @@ private final class CitadelSFTPSession: @unchecked Sendable {
         if status == errSecAuthFailed {
             let details: String
             if let passphrase, !passphrase.isEmpty {
-                details = "The Key Passphrase is incorrect for the selected RSA private key."
+                details = String(localized: "The Key Passphrase is incorrect for the selected RSA private key.")
             } else {
-                details = "This RSA private key is encrypted. Enter the key passphrase in the Key Passphrase field and try again."
+                details = String(localized: "This RSA private key is encrypted. Enter the key passphrase in the Key Passphrase field and try again.")
             }
             return .requestFailed(details: details)
         }
 
-        let statusMessage = (SecCopyErrorMessageString(status, nil) as String?) ?? "Security framework error \(status)."
-        return .requestFailed(details: "Failed to import the RSA private key: \(statusMessage)")
+        let statusMessage = (SecCopyErrorMessageString(status, nil) as String?) ?? String(localized: "Security framework error \(status).")
+        return .requestFailed(details: String(localized: "Failed to import the RSA private key: \(statusMessage)"))
     }
 
     private func isRSASecKey(_ key: SecKey) -> Bool {
@@ -3195,7 +3195,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
             return derivedBlob
         }
 
-        throw RemoteClientError.requestFailed(details: "Unable to derive the RSA public key from the PEM private key. If you have the matching .pub file, select it in Public Key and try again.")
+        throw RemoteClientError.requestFailed(details: String(localized: "Unable to derive the RSA public key from the PEM private key. If you have the matching .pub file, select it in Public Key and try again."))
     }
 
     private func derivedRSAPublicKeyBlob(from privateKey: SecKey) throws -> SSHPublicKeyBlob? {
@@ -3290,7 +3290,7 @@ private final class CitadelSFTPSession: @unchecked Sendable {
             let timeFormatter = DateFormatter()
             timeFormatter.timeStyle = .short
             timeFormatter.dateStyle = .none
-            return "\(String(localized: "Today")), \(timeFormatter.string(from: date))"
+            return String(localized: "Today, \(timeFormatter.string(from: date))")
         }
 
         if Calendar.current.isDateInYesterday(date) {
@@ -3356,24 +3356,24 @@ private struct SSHPublicKeyBlob {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
         guard components.count >= 2 else {
-            throw RemoteClientError.requestFailed(details: "The selected public key file is not a valid OpenSSH public key.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The selected public key file is not a valid OpenSSH public key."))
         }
 
         let prefix = String(components[0])
         guard prefix == expectedPrefix else {
-            throw RemoteClientError.requestFailed(details: "The selected public key does not match the private key algorithm \(expectedPrefix).")
+            throw RemoteClientError.requestFailed(details: String(localized: "The selected public key does not match the private key algorithm \(expectedPrefix)."))
         }
         guard let rawData = Data(base64Encoded: String(components[1])) else {
-            throw RemoteClientError.requestFailed(details: "The selected public key file could not be decoded.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The selected public key file could not be decoded."))
         }
 
         guard let encodedPrefix = Self.readSSHString(from: rawData, offset: 0) else {
-            throw RemoteClientError.requestFailed(details: "The selected public key file has an invalid SSH wire format.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The selected public key file has an invalid SSH wire format."))
         }
         guard let encodedPrefixString = String(data: encodedPrefix.data, encoding: .utf8),
               encodedPrefixString == prefix
         else {
-            throw RemoteClientError.requestFailed(details: "The selected public key file has an invalid SSH wire format.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The selected public key file has an invalid SSH wire format."))
         }
 
         self.prefix = prefix
@@ -3440,7 +3440,7 @@ private struct RSAPKCS1PublicKeyParser {
         try consumeTag(0x02, in: data, offset: &offset)
         let length = try readLength(in: data, offset: &offset)
         guard offset + length <= data.count else {
-            throw RemoteClientError.requestFailed(details: "Failed to parse the derived RSA public key.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Failed to parse the derived RSA public key."))
         }
         defer { offset += length }
         return data.subdata(in: offset..<(offset + length))
@@ -3448,14 +3448,14 @@ private struct RSAPKCS1PublicKeyParser {
 
     private static func consumeTag(_ expected: UInt8, in data: Data, offset: inout Int) throws {
         guard offset < data.count, data[offset] == expected else {
-            throw RemoteClientError.requestFailed(details: "Failed to parse the derived RSA public key.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Failed to parse the derived RSA public key."))
         }
         offset += 1
     }
 
     private static func readLength(in data: Data, offset: inout Int) throws -> Int {
         guard offset < data.count else {
-            throw RemoteClientError.requestFailed(details: "Failed to parse the derived RSA public key.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Failed to parse the derived RSA public key."))
         }
 
         let firstByte = data[offset]
@@ -3466,7 +3466,7 @@ private struct RSAPKCS1PublicKeyParser {
 
         let byteCount = Int(firstByte & 0x7f)
         guard byteCount > 0, offset + byteCount <= data.count else {
-            throw RemoteClientError.requestFailed(details: "Failed to parse the derived RSA public key.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Failed to parse the derived RSA public key."))
         }
 
         var length = 0
@@ -3560,7 +3560,7 @@ private struct SecKeyRSAPublicKey<Algorithm: SecKeyRSAAlgorithmTag>: NIOSSHPubli
 
     static func read(from buffer: inout ByteBuffer) throws -> SecKeyRSAPublicKey {
         guard let data = buffer.readData(length: buffer.readableBytes) else {
-            throw RemoteClientError.requestFailed(details: "Failed to decode RSA public key data.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Failed to decode RSA public key data."))
         }
         return SecKeyRSAPublicKey(blob: SSHPublicKeyBlob(prefix: publicKeyPrefix, body: data))
     }
@@ -3585,7 +3585,7 @@ private struct SecKeyRSAPrivateKey<Algorithm: SecKeyRSAAlgorithmTag>: NIOSSHPriv
             &error
         ) as Data?
         else {
-            let details = (error?.takeRetainedValue() as Error?)?.localizedDescription ?? "RSA private key signing failed."
+            let details = (error?.takeRetainedValue() as Error?)?.localizedDescription ?? String(localized: "RSA private key signing failed.")
             throw RemoteClientError.requestFailed(details: details)
         }
         return SecKeyRSASignature<Algorithm>(rawRepresentation: signature)
@@ -3606,7 +3606,7 @@ private struct SecKeyRSASignature<Algorithm: SecKeyRSAAlgorithmTag>: NIOSSHSigna
 
     static func read(from buffer: inout ByteBuffer) throws -> SecKeyRSASignature {
         guard let data = readSSHString(from: &buffer) else {
-            throw RemoteClientError.requestFailed(details: "Failed to decode RSA signature data.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Failed to decode RSA signature data."))
         }
         return SecKeyRSASignature(rawRepresentation: data)
     }
@@ -3627,7 +3627,7 @@ private extension RemoteConnectionConfig {
     func resolvedWebDAVEndpointURL() throws -> URL {
         let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            throw RemoteClientError.requestFailed(details: "The Host field is empty.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The Host field is empty."))
         }
 
         let defaultScheme = port == 80 ? "http" : "https"
@@ -3656,16 +3656,16 @@ private extension RemoteConnectionConfig {
     func resolvedHTTPEndpointURL() throws -> URL {
         let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            throw RemoteClientError.requestFailed(details: "The Host field is empty.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The Host field is empty."))
         }
 
         let scheme = port == 80 ? "http" : "https"
         let rawEndpoint = trimmed.contains("://") ? trimmed : "\(scheme)://\(trimmed)"
         guard var components = URLComponents(string: rawEndpoint) else {
-            throw RemoteClientError.requestFailed(details: "The S3 endpoint is not a valid URL.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The S3 endpoint is not a valid URL."))
         }
         guard let resolvedHost = components.host, !resolvedHost.isEmpty else {
-            throw RemoteClientError.requestFailed(details: "The S3 endpoint is missing a host name.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The S3 endpoint is missing a host name."))
         }
 
         if components.port == nil {
@@ -3675,7 +3675,7 @@ private extension RemoteConnectionConfig {
             components.path = ""
         }
         guard let url = components.url else {
-            throw RemoteClientError.requestFailed(details: "Failed to build the S3 endpoint URL.")
+            throw RemoteClientError.requestFailed(details: String(localized: "Failed to build the S3 endpoint URL."))
         }
         return url
     }
@@ -3683,7 +3683,7 @@ private extension RemoteConnectionConfig {
     func resolvedConnectHost() throws -> String {
         let host = normalizedHost
         guard !host.isEmpty else {
-            throw RemoteClientError.requestFailed(details: "The Host field is empty.")
+            throw RemoteClientError.requestFailed(details: String(localized: "The Host field is empty."))
         }
 
         var hints = addrinfo(
@@ -3702,7 +3702,7 @@ private extension RemoteConnectionConfig {
         guard status == 0, let resultPointer else {
             let details = String(cString: gai_strerror(status))
             throw RemoteClientError.requestFailed(
-                details: "The host \(host) could not be resolved for SFTP: \(details)."
+                details: String(localized: "The host \(host) could not be resolved for SFTP: \(details).")
             )
         }
         defer { freeaddrinfo(resultPointer) }
@@ -3710,7 +3710,7 @@ private extension RemoteConnectionConfig {
         let preferred = numericHosts(from: resultPointer, preference: addressPreference)
         guard let connectHost = preferred.first else {
             throw RemoteClientError.requestFailed(
-                details: "The host \(host) resolved, but no usable network address was returned for SFTP."
+                details: String(localized: "The host \(host) resolved, but no usable network address was returned for SFTP.")
             )
         }
         return connectHost

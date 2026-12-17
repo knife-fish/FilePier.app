@@ -76,7 +76,7 @@ nonisolated enum ResumableTransferCopy {
             let count = Int(min(UInt64(chunkSize), totalSize - offset))
             let data = try await read(offset, count)
             guard !data.isEmpty, data.count <= count else {
-                throw RemoteClientError.requestFailed(details: "Source file ended before the expected transfer size.")
+                throw RemoteClientError.requestFailed(details: String(localized: "Source file ended before the expected transfer size."))
             }
             try checkCancellation()
             try await write(offset, data)
@@ -127,7 +127,7 @@ nonisolated final class TransferDestinationLease: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard destinations.insert(key).inserted else {
-            throw RemoteClientError.requestFailed(details: "A transfer to this destination is already running.")
+            throw RemoteClientError.requestFailed(details: String(localized: "A transfer to this destination is already running."))
         }
         return TransferDestinationLease(key: key)
     }
