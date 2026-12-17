@@ -14,12 +14,12 @@ enum ServerCredentialStoreError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unexpectedData:
-            return "Saved credentials were unreadable."
+            return String(localized: "Saved credentials were unreadable.")
         case .keychainFailure(let status):
             if let message = SecCopyErrorMessageString(status, nil) as String? {
                 return message
             }
-            return "Keychain error \(status)."
+            return String(localized: "Keychain error \(status).")
         }
     }
 }

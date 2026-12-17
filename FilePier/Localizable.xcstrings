@@ -17,6 +17,16 @@
         }
       }
     },
+    "%@ timed out after %lld seconds." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@超时（%2$lld 秒）。"
+          }
+        }
+      }
+    },
     ".." : {
       "localizations" : {
         "en" : {
@@ -136,6 +146,12 @@
             "state" : "new",
             "value" : "%1$@ queue to %2$@: "
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@队列（目标：%2$@）："
+          }
         }
       }
     },
@@ -178,6 +194,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 项%2$@"
           }
         }
       }
@@ -361,22 +383,74 @@
       }
     },
     "A secret key is currently loaded from Keychain for this site." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已从钥匙串载入此站点的秘密访问密钥。"
+          }
+        }
+      }
     },
     "A secret key is saved in Keychain and will be kept unless you clear it." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此站点的秘密访问密钥已保存在钥匙串中，会一直保留，直到您将其清除。"
+          }
+        }
+      }
+    },
+    "A transfer to this destination is already running." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已有任务正在传输到此目标。"
+          }
+        }
+      }
     },
     "Access Key" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "访问密钥 ID"
+          }
+        }
+      }
     },
     "Access key + secret key" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "访问密钥 ID 与秘密访问密钥"
+          }
+        }
+      }
     },
     "Access key ID used to sign S3 requests." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于签署 S3 请求的访问密钥 ID。"
+          }
+        }
+      }
     },
     "Access key not set" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未设置访问密钥 ID"
+          }
+        }
+      }
     },
     "Actions" : {
       "localizations" : {
@@ -587,7 +661,24 @@
       }
     },
     "AWS signing region for this S3-compatible endpoint. Change this if the server rejects signatures for us-east-1." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于签署此 S3 兼容端点请求的 AWS 区域。如果服务器拒绝 us-east-1 区域的签名，请更改此设置。"
+          }
+        }
+      }
+    },
+    "Bucket deletion is not supported from this app." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此应用不支持删除存储桶。"
+          }
+        }
+      }
     },
     "Cancel" : {
       "localizations" : {
@@ -621,6 +712,16 @@
         }
       }
     },
+    "Cancelled" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消"
+          }
+        }
+      }
+    },
     "Cancelled before transfer started." : {
       "localizations" : {
         "en" : {
@@ -649,6 +750,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂停期间已取消。"
+          }
+        }
+      }
+    },
+    "Cannot reach %@. Verify the host, port, and network route." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接到 %@。请检查主机、端口和网络路由。"
+          }
+        }
+      }
+    },
+    "Choose a bucket before creating a folder." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先选择存储桶，再创建文件夹。"
+          }
+        }
+      }
+    },
+    "Choose a folder inside the bucket before creating a subfolder." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先选择存储桶中的文件夹，再创建子文件夹。"
           }
         }
       }
@@ -797,8 +928,35 @@
         }
       }
     },
+    "Citadel did not return a connection result." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Citadel 未返回连接结果。"
+          }
+        }
+      }
+    },
+    "Citadel operation did not produce a result." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Citadel 操作未返回结果。"
+          }
+        }
+      }
+    },
     "Clear Completed" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除已完成任务"
+          }
+        }
+      }
     },
     "Clear Saved Passphrase" : {
       "localizations" : {
@@ -833,7 +991,14 @@
       }
     },
     "Clear Saved Secret Key" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除已保存的秘密访问密钥"
+          }
+        }
+      }
     },
     "Close folder creation without making changes." : {
       "localizations" : {
@@ -945,6 +1110,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "紧凑"
+          }
+        }
+      }
+    },
+    "Completed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成"
           }
         }
       }
@@ -1110,7 +1285,14 @@
       }
     },
     "Connected (%@)" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接（%@）"
+          }
+        }
+      }
     },
     "Connected remote session: %@" : {
       "localizations" : {
@@ -1128,6 +1310,16 @@
         }
       }
     },
+    "Connected to a bucket endpoint, but the bucket name could not be determined." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接到存储桶端点，但无法确定存储桶名称。"
+          }
+        }
+      }
+    },
     "Connecting" : {
       "localizations" : {
         "en" : {
@@ -1140,6 +1332,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接中"
+          }
+        }
+      }
+    },
+    "Connecting to %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接到 %@"
           }
         }
       }
@@ -1205,6 +1407,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接失败：%@"
+          }
+        }
+      }
+    },
+    "Connection to %@ timed out. Verify the host, port, network reachability, and any firewall rules." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接 %@ 超时。请检查主机、端口、网络连通性和防火墙规则。"
+          }
+        }
+      }
+    },
+    "Connection to %@ was refused. Verify that the SSH/SFTP service is listening on that host and port." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接 %@ 被拒绝。请确认 SSH/SFTP 服务正在该主机的指定端口上监听。"
           }
         }
       }
@@ -1481,8 +1703,25 @@
         }
       }
     },
+    "Creating remote folder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建远程文件夹"
+          }
+        }
+      }
+    },
     "Credentials" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "访问凭证"
+          }
+        }
+      }
     },
     "Current" : {
       "localizations" : {
@@ -1725,6 +1964,16 @@
         }
       }
     },
+    "Deleting remote item" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除远程项目"
+          }
+        }
+      }
+    },
     "Descending" : {
       "localizations" : {
         "en" : {
@@ -1934,6 +2183,26 @@
         }
       }
     },
+    "Downloading %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载 %@"
+          }
+        }
+      }
+    },
+    "Downloading to %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载到 %@"
+          }
+        }
+      }
+    },
     "Downloads" : {
       "localizations" : {
         "en" : {
@@ -2095,13 +2364,104 @@
       }
     },
     "Failed (%@)" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失败（%@）"
+          }
+        }
+      }
+    },
+    "Failed to build the S3 endpoint URL." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法构建 S3 端点 URL。"
+          }
+        }
+      }
+    },
+    "Failed to build the S3 request URL." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法构建 S3 请求 URL。"
+          }
+        }
+      }
     },
     "Failed to build the WebDAV endpoint URL." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法构建 WebDAV 端点 URL。"
+          }
+        }
+      }
     },
     "Failed to build the WebDAV request URL." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法构建 WebDAV 请求 URL。"
+          }
+        }
+      }
+    },
+    "Failed to decode RSA public key data." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法解码 RSA 公钥数据。"
+          }
+        }
+      }
+    },
+    "Failed to decode RSA signature data." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法解码 RSA 签名数据。"
+          }
+        }
+      }
+    },
+    "Failed to import the RSA private key: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导入 RSA 私钥：%@"
+          }
+        }
+      }
+    },
+    "Failed to parse the derived RSA public key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法解析派生出的 RSA 公钥。"
+          }
+        }
+      }
+    },
+    "Failed to parse XML." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法解析 XML。"
+          }
+        }
+      }
     },
     "Favorite Name" : {
       "localizations" : {
@@ -2152,10 +2512,34 @@
       }
     },
     "FilePier needs permission to open %@. Select a folder to grant access." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FilePier 需要访问权限才能打开 %@。请选择文件夹以授权。"
+          }
+        }
+      }
     },
     "FilePier needs permission to open this folder. Select a folder to grant access." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FilePier 需要权限才能打开此文件夹。请选择文件夹以授权。"
+          }
+        }
+      }
+    },
+    "FilePier no longer has permission to read the selected SSH key. Choose the key file again to grant access." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FilePier 已失去读取所选 SSH 密钥的权限。请重新选择密钥文件以授权。"
+          }
+        }
+      }
     },
     "Focused Pane" : {
       "localizations" : {
@@ -2174,7 +2558,14 @@
       }
     },
     "Folder access was not granted. Choose Folder to authorize a local directory." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未获得文件夹访问权限。请点击“选择文件夹”以授权访问本地目录。"
+          }
+        }
+      }
     },
     "Folder Empty" : {
       "localizations" : {
@@ -2289,7 +2680,14 @@
       }
     },
     "Grant Folder Access" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授予文件夹访问权限"
+          }
+        }
+      }
     },
     "Hide Info" : {
       "localizations" : {
@@ -2403,6 +2801,16 @@
         }
       }
     },
+    "Invalid host format. Use only the hostname in the Host field, for example %@, not %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主机格式无效。“主机”字段只能填写主机名，例如 %@，而非 %@。"
+          }
+        }
+      }
+    },
     "Jump directly to a remote directory without stepping through each level." : {
       "localizations" : {
         "en" : {
@@ -2463,6 +2871,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "密钥口令"
+          }
+        }
+      }
+    },
+    "Keychain error %d." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串错误（%d）。"
           }
         }
       }
@@ -2528,6 +2946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稍后"
+          }
+        }
+      }
+    },
+    "Loading remote directory" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "载入远程目录"
           }
         }
       }
@@ -2789,7 +3217,14 @@
       }
     },
     "No secret key is currently saved for this site." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此站点尚未保存秘密访问密钥。"
+          }
+        }
+      }
     },
     "No transfer activity yet." : {
       "localizations" : {
@@ -2819,6 +3254,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未保存"
+          }
+        }
+      }
+    },
+    "Not set" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未设置"
           }
         }
       }
@@ -2884,6 +3329,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开 %@ 的已保存站点配置。"
+          }
+        }
+      }
+    },
+    "OpenSSH ECDSA private keys are not supported by the current SFTP adapter. Export the key as PEM or use an RSA/ED25519 OpenSSH key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前 SFTP 适配器不支持 OpenSSH 格式的 ECDSA 私钥。请将密钥导出为 PEM 格式，或使用 OpenSSH 格式的 RSA 或 ED25519 密钥。"
           }
         }
       }
@@ -3032,6 +3487,16 @@
         }
       }
     },
+    "Password authentication was rejected by %@. Verify the username and password." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 拒绝了密码验证。请检查用户名和密码。"
+          }
+        }
+      }
+    },
     "Password for the remote account. Leave empty when using key-based auth." : {
       "localizations" : {
         "en" : {
@@ -3108,6 +3573,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂停此传输。"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停"
           }
         }
       }
@@ -3354,6 +3829,16 @@
         }
       }
     },
+    "Queued" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排队中"
+          }
+        }
+      }
+    },
     "Queued for download to %@" : {
       "localizations" : {
         "en" : {
@@ -3451,7 +3936,14 @@
       }
     },
     "Region" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "区域"
+          }
+        }
+      }
     },
     "Remote" : {
       "localizations" : {
@@ -3497,6 +3989,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "远程连接已断开"
+          }
+        }
+      }
+    },
+    "Remote file changed during download. Retry to transfer the new version." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程文件在下载过程中发生了变化。请重试以下载最新版本。"
           }
         }
       }
@@ -3711,7 +4213,14 @@
       }
     },
     "Remove the stored secret key for this saved S3 site from Keychain." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从钥匙串中移除此 S3 站点的秘密访问密钥。"
+          }
+        }
+      }
     },
     "Rename" : {
       "localizations" : {
@@ -3789,6 +4298,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重命名项目"
+          }
+        }
+      }
+    },
+    "Renaming remote item" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名远程项目"
           }
         }
       }
@@ -4065,11 +4584,65 @@
         }
       }
     },
+    "RSA private key signing failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RSA 私钥签名失败。"
+          }
+        }
+      }
+    },
+    "Running" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "传输中"
+          }
+        }
+      }
+    },
+    "S3 buckets are managed outside this app; create a folder inside an existing bucket." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在应用外管理 S3 存储桶。您可以在已有存储桶中创建文件夹。"
+          }
+        }
+      }
+    },
+    "S3 request failed (%lld): %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S3 请求失败（%1$lld）：%2$@"
+          }
+        }
+      }
+    },
     "S3-Compatible" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S3 兼容存储"
+          }
+        }
+      }
     },
     "S3-compatible endpoint URL or bucket endpoint. Examples: https://s3.example.com or https://bucket.s3.example.com" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S3 兼容服务或存储桶的端点 URL，例如 https://s3.example.com 或 https://bucket.s3.example.com"
+          }
+        }
+      }
     },
     "Save" : {
       "localizations" : {
@@ -4167,6 +4740,16 @@
         }
       }
     },
+    "Saved credentials were unreadable." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取已保存的凭证。"
+          }
+        }
+      }
+    },
     "Saved in Keychain" : {
       "localizations" : {
         "en" : {
@@ -4200,7 +4783,14 @@
       }
     },
     "Saved secret key will be removed when you save this site." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存此站点时，将移除已保存的秘密访问密钥。"
+          }
+        }
+      }
     },
     "Saved site configuration" : {
       "localizations" : {
@@ -4235,16 +4825,54 @@
       }
     },
     "Secret access key used to sign S3 requests." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于签署 S3 请求的秘密访问密钥。"
+          }
+        }
+      }
     },
     "Secret Key" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "秘密访问密钥"
+          }
+        }
+      }
     },
     "Secret key not saved" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未保存秘密访问密钥"
+          }
+        }
+      }
     },
     "Secret key saved in Keychain" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "秘密访问密钥已保存在钥匙串中"
+          }
+        }
+      }
+    },
+    "Security framework error %d." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全框架错误（%d）。"
+          }
+        }
+      }
     },
     "Select %@. Double-click to connect." : {
       "localizations" : {
@@ -4326,6 +4954,16 @@
         }
       }
     },
+    "Select a private key file for SSH key authentication." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择用于 SSH 密钥验证的私钥文件。"
+          }
+        }
+      }
+    },
     "Select the matching public key file when you want to keep the key pair recorded with this site." : {
       "localizations" : {
         "en" : {
@@ -4402,6 +5040,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SFTP"
+          }
+        }
+      }
+    },
+    "SFTP authentication failed for %@@%@. Verify the selected authentication method, account, and SSH key or password." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP 身份验证失败（%1$@@%2$@）。请检查所选的验证方式、账号以及 SSH 密钥或密码。"
+          }
+        }
+      }
+    },
+    "SFTP password is required when password authentication is selected." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用密码验证时，必须填写 SFTP 密码。"
           }
         }
       }
@@ -4568,6 +5226,46 @@
         }
       }
     },
+    "Source file changed during upload. Retry to transfer the new version." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "源文件在上传过程中发生了变化。请重试以上传最新版本。"
+          }
+        }
+      }
+    },
+    "Source file ended before the expected transfer size." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "源文件已读完，但尚未达到预期传输大小。"
+          }
+        }
+      }
+    },
+    "SSH connection is unavailable." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 连接不可用。"
+          }
+        }
+      }
+    },
+    "SSH handshake failed before the SFTP session was established for %@@%@. Verify the host, port, username, and selected password or SSH key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立 SFTP 会话（%1$@@%2$@）前，SSH 握手失败。请检查主机、端口、用户名以及所用的密码或 SSH 密钥。"
+          }
+        }
+      }
+    },
     "SSH identities" : {
       "localizations" : {
         "en" : {
@@ -4632,6 +5330,16 @@
         }
       }
     },
+    "SSH key authentication was rejected by %@. Verify that the server accepts this user key, the username matches, and the server allows RSA public key login for this account." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 拒绝了 SSH 密钥验证。请确认服务器接受此用户密钥、用户名匹配，且此账号允许使用 RSA 公钥登录。"
+          }
+        }
+      }
+    },
     "SSH key not set" : {
       "localizations" : {
         "en" : {
@@ -4680,6 +5388,16 @@
         }
       }
     },
+    "The Access Key field is empty." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请填写“访问密钥 ID”。"
+          }
+        }
+      }
+    },
     "The destination already contains %@%@ in %@." : {
       "localizations" : {
         "en" : {
@@ -4692,6 +5410,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目标位置 %3$@ 中已包含 %1$@%2$@。"
+          }
+        }
+      }
+    },
+    "The host %@ could not be resolved for SFTP: %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法解析 SFTP 主机 %1$@：%2$@。"
+          }
+        }
+      }
+    },
+    "The host %@ could not be resolved. Check the Host field and DNS." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法解析主机 %@。请检查“主机”字段及 DNS 设置。"
+          }
+        }
+      }
+    },
+    "The host %@ resolved, but no usable network address was returned for SFTP." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已解析主机 %@，但未得到可用于 SFTP 的网络地址。"
+          }
+        }
+      }
+    },
+    "The Host field is empty." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请填写“主机”。"
+          }
+        }
+      }
+    },
+    "The Key Passphrase is incorrect for the selected RSA private key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选 RSA 私钥的口令有误。"
           }
         }
       }
@@ -4712,8 +5480,145 @@
         }
       }
     },
+    "The remote server did not complete the SFTP request." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程服务器未完成 SFTP 请求。"
+          }
+        }
+      }
+    },
     "The requested WebDAV path was not found on the server." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器上找不到请求的 WebDAV 路径。"
+          }
+        }
+      }
+    },
+    "The S3 endpoint is missing a host name." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S3 端点缺少主机名。"
+          }
+        }
+      }
+    },
+    "The S3 endpoint is not a valid URL." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S3 端点 URL 无效。"
+          }
+        }
+      }
+    },
+    "The S3 object key is empty for the current bucket endpoint." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前存储桶端点的 S3 对象键为空。"
+          }
+        }
+      }
+    },
+    "The S3 object path is invalid." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S3 对象路径无效。"
+          }
+        }
+      }
+    },
+    "The S3 object path must include both bucket and object key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S3 对象路径必须包含存储桶名称和对象键。"
+          }
+        }
+      }
+    },
+    "The S3 path is missing a bucket name." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S3 路径缺少存储桶名称。"
+          }
+        }
+      }
+    },
+    "The S3 server returned an invalid HTTP response." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S3 服务器返回了无效的 HTTP 响应。"
+          }
+        }
+      }
+    },
+    "The Secret Key field is empty." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请填写“秘密访问密钥”。"
+          }
+        }
+      }
+    },
+    "The selected public key does not match the private key algorithm %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选公钥与私钥算法 %@ 不匹配。"
+          }
+        }
+      }
+    },
+    "The selected public key file could not be decoded." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法解码所选公钥文件。"
+          }
+        }
+      }
+    },
+    "The selected public key file has an invalid SSH wire format." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选公钥文件的 SSH 编码格式无效。"
+          }
+        }
+      }
+    },
+    "The selected public key file is not a valid OpenSSH public key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选公钥文件不是有效的 OpenSSH 公钥。"
+          }
+        }
+      }
     },
     "The selected SSH key will be used for passwordless login." : {
       "localizations" : {
@@ -4747,29 +5652,105 @@
         }
       }
     },
+    "The SFTP server did not return the file size." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP 服务器未返回文件大小。"
+          }
+        }
+      }
+    },
+    "The SSH server at %@ does not accept public key authentication for this session, or it rejected the offered key algorithm." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 上的 SSH 服务器不接受此会话使用公钥验证，或拒绝了所用的密钥算法。"
+          }
+        }
+      }
+    },
     "The Username field is empty." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请填写“用户名”。"
+          }
+        }
+      }
     },
     "The WebDAV destination already exists." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV 目标已存在。"
+          }
+        }
+      }
     },
     "The WebDAV endpoint is missing a host name." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV 端点缺少主机名。"
+          }
+        }
+      }
     },
     "The WebDAV endpoint is not a valid URL." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV 端点 URL 无效。"
+          }
+        }
+      }
     },
     "The WebDAV server denied access to this path." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV 服务器拒绝访问此路径。"
+          }
+        }
+      }
     },
     "The WebDAV server rejected this operation for the target path." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV 服务器拒绝对目标路径执行此操作。"
+          }
+        }
+      }
     },
     "The WebDAV server reported a path conflict. Verify that the parent folder exists and the destination name is valid." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV 服务器报告路径冲突。请确认上级文件夹存在且目标名称有效。"
+          }
+        }
+      }
     },
     "The WebDAV server returned an invalid HTTP response." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV 服务器返回了无效的 HTTP 响应。"
+          }
+        }
+      }
     },
     "This cancels active transfers and clears the activity list and saved queue." : {
       "localizations" : {
@@ -4835,6 +5816,16 @@
         }
       }
     },
+    "This RSA private key is encrypted. Enter the key passphrase in the Key Passphrase field and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 RSA 私钥已加密。请在“密钥口令”字段输入口令后重试。"
+          }
+        }
+      }
+    },
     "Today" : {
       "localizations" : {
         "en" : {
@@ -4847,6 +5838,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天"
+          }
+        }
+      }
+    },
+    "Today, %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天 %@"
           }
         }
       }
@@ -4895,6 +5896,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "并发传输数"
+          }
+        }
+      }
+    },
+    "Transfer Conflict" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "传输冲突"
           }
         }
       }
@@ -4979,6 +5990,16 @@
         }
       }
     },
+    "Unable to derive the RSA public key from the PEM private key. If you have the matching .pub file, select it in Public Key and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法从 PEM 私钥派生 RSA 公钥。如果有匹配的 .pub 文件，请在“公钥”字段选择该文件后重试。"
+          }
+        }
+      }
+    },
     "Unable to determine file size for %@." : {
       "localizations" : {
         "en" : {
@@ -5024,6 +6045,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未知"
+          }
+        }
+      }
+    },
+    "Unsupported OpenSSH private key type for SFTP authentication." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP 身份验证不支持此类型的 OpenSSH 私钥。"
+          }
+        }
+      }
+    },
+    "Unsupported private key format. Use a PEM RSA/ECDSA key or an OpenSSH RSA/ED25519 private key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持此私钥格式。请使用 PEM 格式的 RSA 或 ECDSA 密钥，或 OpenSSH 格式的 RSA 或 ED25519 私钥。"
           }
         }
       }
@@ -5223,10 +6264,54 @@
       }
     },
     "Uploaded to Remote" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已上传到远程"
+          }
+        }
+      }
+    },
+    "Uploading %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在上传 %@"
+          }
+        }
+      }
+    },
+    "Uploading to %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在上传到 %@"
+          }
+        }
+      }
+    },
+    "Uploads" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上传"
+          }
+        }
+      }
     },
     "us-east-1" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "us-east-1"
+          }
+        }
+      }
     },
     "Use Current" : {
       "localizations" : {
@@ -5325,7 +6410,14 @@
       }
     },
     "WebDAV" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV"
+          }
+        }
+      }
     },
     "WEBDAV" : {
       "extractionState" : "stale",
@@ -5351,6 +6443,12 @@
             "state" : "new",
             "value" : "WebDAV authentication failed for %1$@@%2$@:%3$lld. Verify the username and password."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV 身份验证失败（%1$@@%2$@:%3$lld）。请检查用户名和密码。"
+          }
         }
       }
     },
@@ -5360,6 +6458,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "WebDAV request failed (%1$lld): %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV 请求失败（%1$lld）：%2$@"
           }
         }
       }
@@ -5398,7 +6502,14 @@
       }
     },
     "Will clear saved secret key" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将清除已保存的秘密访问密钥"
+          }
+        }
+      }
     },
     "Workspace" : {
       "localizations" : {

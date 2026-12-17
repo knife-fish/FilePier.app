@@ -164,7 +164,7 @@ struct LocalFileBrowserService {
             let timeFormatter = DateFormatter()
             timeFormatter.timeStyle = .short
             timeFormatter.dateStyle = .none
-            return "\(String(localized: "Today")), \(timeFormatter.string(from: date))"
+            return String(localized: "Today, \(timeFormatter.string(from: date))")
         }
 
         if Calendar.current.isDateInYesterday(date) {

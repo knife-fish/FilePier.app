@@ -333,7 +333,14 @@ enum TransferStatus: String, CaseIterable {
     }
 
     var label: String {
-        rawValue.capitalized
+        switch self {
+        case .running: String(localized: "Running")
+        case .queued: String(localized: "Queued")
+        case .paused: String(localized: "Paused")
+        case .completed: String(localized: "Completed")
+        case .cancelled: String(localized: "Cancelled")
+        case .failed: String(localized: "Failed")
+        }
     }
 
     var systemImage: String {
@@ -2390,7 +2397,7 @@ final class FilePierWorkspaceState: ObservableObject {
         let trimmedName = connectionDraft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedUsername = connectionDraft.username.trimmingCharacters(in: .whitespacesAndNewlines)
         return ServerProfile(
-            name: trimmedName.isEmpty ? (trimmedHost.isEmpty ? "Quick Connect" : trimmedHost) : trimmedName,
+            name: trimmedName.isEmpty ? (trimmedHost.isEmpty ? String(localized: "Quick Connect") : trimmedHost) : trimmedName,
             endpoint: trimmedHost,
             port: Int(connectionDraft.port) ?? defaultPort(for: connectionDraft.connectionKind),
             username: trimmedUsername,
@@ -2897,7 +2904,7 @@ final class FilePierWorkspaceState: ObservableObject {
                     self.prependTransferActivity(
                         .init(
                             id: batchActivityID,
-                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: 0, itemLabel: "Uploads"),
+                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: 0, itemLabel: String(localized: "Uploads")),
                             detail: transferBatchProgressDetail(
                                 operation: String(localized: "Upload"),
                                 destination: batchDestination,
@@ -2933,7 +2940,7 @@ final class FilePierWorkspaceState: ObservableObject {
                         id: batchActivityID,
                         with: .init(
                             id: batchActivityID,
-                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: queuedCount, itemLabel: "Uploads"),
+                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: queuedCount, itemLabel: String(localized: "Uploads")),
                             detail: transferBatchProgressDetail(
                                 operation: String(localized: "Upload"),
                                 destination: batchDestination,
@@ -3047,7 +3054,7 @@ final class FilePierWorkspaceState: ObservableObject {
                                     id: activityID,
                                     title: sourceName,
                                     detail: transferProgressDetail(
-                                        prefix: "Uploading to \(destination.path)",
+                                        prefix: String(localized: "Uploading to \(destination.path)"),
                                         progress: .init(completedByteCount: 0, totalByteCount: sourceByteCount)
                                     ),
                                     progress: 0,
@@ -3084,7 +3091,7 @@ final class FilePierWorkspaceState: ObservableObject {
                                                         id: activityID,
                                                         title: sourceName,
                                                         detail: transferProgressDetail(
-                                                            prefix: "Uploading to \(destination.path)",
+                                                            prefix: String(localized: "Uploading to \(destination.path)"),
                                                             progress: snapshot
                                                         ),
                                                         progress: snapshot.fractionCompleted,
@@ -3306,7 +3313,7 @@ final class FilePierWorkspaceState: ObservableObject {
                         id: batchActivityID,
                         with: .init(
                             id: batchActivityID,
-                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: batchQueuedCount, itemLabel: "Uploads"),
+                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: batchQueuedCount, itemLabel: String(localized: "Uploads")),
                             detail: batchMessage,
                             progress: 1.0,
                             status: batchStatus
@@ -3387,7 +3394,7 @@ final class FilePierWorkspaceState: ObservableObject {
                     self.prependTransferActivity(
                         .init(
                             id: batchActivityID,
-                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: 0, itemLabel: "Downloads"),
+                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: 0, itemLabel: String(localized: "Downloads")),
                             detail: transferBatchProgressDetail(
                                 operation: String(localized: "Download"),
                                 destination: batchDestination,
@@ -3423,7 +3430,7 @@ final class FilePierWorkspaceState: ObservableObject {
                         id: batchActivityID,
                         with: .init(
                             id: batchActivityID,
-                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: queuedCount, itemLabel: "Downloads"),
+                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: queuedCount, itemLabel: String(localized: "Downloads")),
                             detail: transferBatchProgressDetail(
                                 operation: String(localized: "Download"),
                                 destination: batchDestination,
@@ -3553,7 +3560,7 @@ final class FilePierWorkspaceState: ObservableObject {
                                             id: activityID,
                                             title: activityTitle,
                                             detail: transferProgressDetail(
-                                                prefix: "Downloading to \(directoryURL.lastPathComponent)",
+                                                prefix: String(localized: "Downloading to \(directoryURL.lastPathComponent)"),
                                                 progress: .init(completedByteCount: 0, totalByteCount: totalByteCount)
                                             ),
                                             progress: 0,
@@ -3582,7 +3589,7 @@ final class FilePierWorkspaceState: ObservableObject {
                                                     id: activityID,
                                                     title: activityTitle,
                                                     detail: transferProgressDetail(
-                                                        prefix: "Downloading to \(directoryURL.lastPathComponent)",
+                                                        prefix: String(localized: "Downloading to \(directoryURL.lastPathComponent)"),
                                                         progress: snapshot
                                                     ),
                                                     progress: snapshot.fractionCompleted,
@@ -3755,7 +3762,7 @@ final class FilePierWorkspaceState: ObservableObject {
                         id: batchActivityID,
                         with: .init(
                             id: batchActivityID,
-                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: batchQueuedCount, itemLabel: "Downloads"),
+                            title: transferBatchTitle(singleTitle: initialBatchTitle, itemCount: batchQueuedCount, itemLabel: String(localized: "Downloads")),
                             detail: batchMessage,
                             progress: 1.0,
                             status: batchStatus

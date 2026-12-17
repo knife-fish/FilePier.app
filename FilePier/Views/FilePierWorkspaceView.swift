@@ -287,7 +287,7 @@ struct FilePierWorkspaceView: View {
                 Text(String(localized: "This removes \(request.server.name) from saved sites and deletes its stored password."))
             }
             .confirmationDialog(
-                state.transferConflictResolutionRequest?.operationTitle ?? "Transfer Conflict",
+                state.transferConflictResolutionRequest?.operationTitle ?? String(localized: "Transfer Conflict"),
                 isPresented: Binding(
                     get: { state.transferConflictResolutionRequest != nil },
                     set: { isPresented in
@@ -1820,10 +1820,10 @@ private struct InspectorView: View {
             let trimmedHost = connectionDraft.host.trimmingCharacters(in: .whitespacesAndNewlines)
             let trimmedName = connectionDraft.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let trimmedUsername = connectionDraft.username.trimmingCharacters(in: .whitespacesAndNewlines)
-            let title = trimmedName.isEmpty ? (trimmedHost.isEmpty ? "Quick Connect" : trimmedHost) : trimmedName
+            let title = trimmedName.isEmpty ? (trimmedHost.isEmpty ? String(localized: "Quick Connect") : trimmedHost) : trimmedName
             let port = Int(connectionDraft.port) ?? defaultPort(for: connectionDraft.connectionKind)
-            let hostText = trimmedHost.isEmpty ? "Not set" : trimmedHost
-            let usernameText = trimmedUsername.isEmpty ? "Not set" : trimmedUsername
+            let hostText = trimmedHost.isEmpty ? String(localized: "Not set") : trimmedHost
+            let usernameText = trimmedUsername.isEmpty ? String(localized: "Not set") : trimmedUsername
 
             return SiteSummary(
                 name: title,
