@@ -6,6 +6,23 @@ import Foundation
 final class TransferCoordinator: ObservableObject {
     static let shared = TransferCoordinator(store: JSONTransferQueueStore())
 
+    private let workspaces = NSHashTable<FilePierWorkspaceState>.weakObjects()
+
+    var openWorkspaces: [FilePierWorkspaceState] { workspaces.allObjects }
+
+    func registerWorkspace(_ workspace: FilePierWorkspaceState) {
+        workspaces.add(workspace)
+    }
+
+    func unregisterWorkspace(_ workspace: FilePierWorkspaceState) {
+        workspaces.remove(workspace)
+    }
+
+    func workspace(for identity: TransferServerIdentity, preferring current: FilePierWorkspaceState) -> FilePierWorkspaceState? {
+        if current.canRunTransfer(for: identity) { return current }
+        return openWorkspaces.first { $0.canRunTransfer(for: identity) }
+    }
+
     let store: any TransferQueueStore
     let scheduler: TransferScheduler
     @Published var activities: [TransferActivity] = []

@@ -609,6 +609,8 @@ final class FilePierWorkspaceState: ObservableObject {
 
     @Published var selectedServer: ServerProfile?
     @Published private(set) var remoteSessionServerID: UUID?
+    @Published private(set) var tabServerName: String?
+    @Published private var customTabTitle: String?
     @Published var focusedPane: BrowserPane = .local
     @Published var showsInspector = true
     @Published var browserDensity: BrowserDensityMode = .comfortable
@@ -850,6 +852,10 @@ final class FilePierWorkspaceState: ObservableObject {
         reloadDirectory(in: .remote, selecting: nil)
     }
 
+    deinit {
+        localSecurityScopeRootURL?.stopAccessingSecurityScopedResource()
+    }
+
     var localPathDisplayName: String {
         localDirectoryURL.path(percentEncoded: false)
     }
@@ -952,6 +958,55 @@ final class FilePierWorkspaceState: ObservableObject {
     var activeRemoteServer: ServerProfile? {
         guard let remoteSessionServerID else { return nil }
         return servers.first(where: { $0.id == remoteSessionServerID })
+    }
+
+    var tabTitle: String {
+        customTabTitle ?? tabServerName ?? String(localized: "New Tab")
+    }
+
+    func setCustomTabTitle(_ title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        customTabTitle = trimmed.isEmpty ? nil : trimmed
+    }
+
+    func canRunTransfer(for identity: TransferServerIdentity) -> Bool {
+        isRemoteConnected && (sessionServer ?? selectedServer).map(identity.matches) == true
+    }
+
+    private var otherOpenWorkspaces: [FilePierWorkspaceState] {
+        transferCoordinator.openWorkspaces.filter { $0 !== self }
+    }
+
+    private func shareServers() {
+        for workspace in otherOpenWorkspaces {
+            let removedActiveSite = workspace.remoteSessionServerID.map { id in
+                workspace.servers.contains { $0.id == id } && !servers.contains { $0.id == id }
+            } ?? false
+            workspace.servers = servers
+            if let selected = workspace.selectedServer {
+                let updated = servers.first { $0.id == selected.id }
+                if let updated {
+                    workspace.selectedServer = updated
+                    if !workspace.showsConnectionSheet {
+                        workspace.connectionDraft = Self.makeConnectionDraft(for: updated, credentialStore: workspace.credentialStore)
+                        workspace.hasSavedPasswordForSelectedServer = Self.hasSavedPassword(for: updated, credentialStore: workspace.credentialStore)
+                    }
+                } else {
+                    workspace.selectedServer = servers.first
+                    workspace.connectionDraft = Self.makeConnectionDraft(for: workspace.selectedServer, credentialStore: workspace.credentialStore)
+                    workspace.hasSavedPasswordForSelectedServer = Self.hasSavedPassword(for: workspace.selectedServer, credentialStore: workspace.credentialStore)
+                }
+            }
+            if removedActiveSite {
+                workspace.disconnectRemoteSession()
+            }
+        }
+    }
+
+    private func shareSiteUsage() {
+        for workspace in otherOpenWorkspaces {
+            workspace.siteUsageByServerID = siteUsageByServerID
+        }
     }
 
     func connectionState(for server: ServerProfile) -> SiteConnectionState {
@@ -1176,7 +1231,8 @@ final class FilePierWorkspaceState: ObservableObject {
 
     func setShowsInspector(_ showsInspector: Bool) {
         self.showsInspector = showsInspector
-        persistWorkspacePreferences()
+        for workspace in otherOpenWorkspaces { workspace.showsInspector = showsInspector }
+        persistWorkspacePreferences(updateBrowser: false)
     }
 
     func toggleInspectorVisibility() {
@@ -1185,12 +1241,13 @@ final class FilePierWorkspaceState: ObservableObject {
 
     func setBrowserDensity(_ density: BrowserDensityMode) {
         browserDensity = density
-        persistWorkspacePreferences()
+        for workspace in otherOpenWorkspaces { workspace.browserDensity = density }
+        persistWorkspacePreferences(updateBrowser: false)
     }
 
     func setMaxConcurrentTransfers(_ value: Int) {
         maxConcurrentTransfers = min(max(value, 1), 6)
-        persistWorkspacePreferences()
+        persistWorkspacePreferences(updateBrowser: false)
     }
 
     func setBrowserSort(_ sort: BrowserSortOption, for pane: BrowserPane) {
@@ -1273,19 +1330,18 @@ final class FilePierWorkspaceState: ObservableObject {
 
     func resumeAllTransfers() {
         guard hasResumableTransfers else { return }
-        let server = isRemoteConnected ? sessionServer ?? selectedServer : nil
         var needsConnection = false
-        var records: [SavedTransfer] = []
+        var launches: [(record: SavedTransfer, workspace: FilePierWorkspaceState)] = []
         var controls = transferControls
         let activities = recentTransfers.compactMap { activity -> TransferActivity? in
             guard activity.status == .paused else { return activity }
             if restoredTransferIDs.contains(activity.id), let saved = savedTransfers[activity.id] {
-                guard server.map(saved.server.matches) == true else {
+                guard let workspace = transferCoordinator.workspace(for: saved.server, preferring: self) else {
                     needsConnection = true
                     return activity
                 }
                 guard savedTransferHasLocalAccess(saved) else { return activity }
-                records.append(saved)
+                launches.append((saved, workspace))
                 return nil
             }
             guard var control = controls[activity.id], control.pauseController?.isPaused == true else { return activity }
@@ -1295,11 +1351,12 @@ final class FilePierWorkspaceState: ObservableObject {
         }
         transferControls = controls
         recentTransfers = activities
-        let orderedRecords = Array(records.reversed())
-        restoredTransferIDs.subtract(orderedRecords.map(\.id))
-        registerQueuedTransfers(orderedRecords)
-        for record in orderedRecords {
-            launchSavedTransfer(record)
+        let orderedLaunches = launches.reversed()
+        let records = orderedLaunches.map { $0.record }
+        restoredTransferIDs.subtract(records.map(\.id))
+        registerQueuedTransfers(records)
+        for (record, workspace) in orderedLaunches {
+            workspace.launchSavedTransfer(record)
         }
         persistTransferQueue()
         if needsConnection {
@@ -1413,16 +1470,23 @@ final class FilePierWorkspaceState: ObservableObject {
     }
 
     func retryTransferActivity(_ id: UUID) {
-        guard requireRemoteConnectionForTransfer() else { return }
-        if let identity = transferControls[id]?.server,
-           let server = sessionServer ?? selectedServer, !identity.matches(server) {
-            transferFeedback = TransferFeedback(message: String(localized: "Connect to \(identity.name) before resuming this transfer."), status: .failed)
-            return
-        }
         if savedTransfers[id] != nil {
             startSavedTransfer(id)
             return
         }
+        if let identity = transferControls[id]?.server {
+            guard let workspace = transferCoordinator.workspace(for: identity, preferring: self) else {
+                transferFeedback = TransferFeedback(message: String(localized: "Connect to \(identity.name) before resuming this transfer."), status: .failed)
+                return
+            }
+            workspace.retryTransferOnCurrentConnection(id)
+        } else {
+            retryTransferOnCurrentConnection(id)
+        }
+    }
+
+    private func retryTransferOnCurrentConnection(_ id: UUID) {
+        guard requireRemoteConnectionForTransfer() else { return }
         guard let descriptor = transferControls[id]?.retryDescriptor else { return }
 
         switch descriptor {
@@ -1669,6 +1733,7 @@ final class FilePierWorkspaceState: ObservableObject {
         }
 
         servers = updatedServers
+        shareServers()
         selectedServer = duplicate
         connectionDraft = Self.makeConnectionDraft(for: duplicate, credentialStore: credentialStore)
         hasSavedPasswordForSelectedServer = Self.hasSavedPassword(for: duplicate, credentialStore: credentialStore)
@@ -1713,7 +1778,9 @@ final class FilePierWorkspaceState: ObservableObject {
         }
 
         servers = updatedServers
+        shareServers()
         siteUsageByServerID = updatedUsage
+        shareSiteUsage()
         if selectedServer?.id == server.id {
             selectedServer = servers.first
             connectionDraft = Self.makeConnectionDraft(for: selectedServer, credentialStore: credentialStore)
@@ -1786,6 +1853,7 @@ final class FilePierWorkspaceState: ObservableObject {
         }
 
         servers = updatedServers
+        shareServers()
         selectedServer = savedServer
         connectionDraft = Self.makeConnectionDraft(for: savedServer, credentialStore: credentialStore)
         hasSavedPasswordForSelectedServer = !connectionDraft.password.isEmpty
@@ -1805,6 +1873,8 @@ final class FilePierWorkspaceState: ObservableObject {
     func connectRemoteSession() {
         transferFeedback = nil
         remoteErrorMessage = nil
+        let resolvedServer = makeResolvedServer()
+        tabServerName = resolvedServer.name
 
         guard isNetworkReachable else {
             remoteSessionStatus = .failed(String(localized: "Network Offline"))
@@ -1817,7 +1887,9 @@ final class FilePierWorkspaceState: ObservableObject {
         }
 
         invalidateRemoteSessionWork()
-        let resolvedServer = makeResolvedServer()
+        if let latest = try? workspacePreferenceStore.loadPreferences() {
+            workspacePreferences = latest
+        }
         sessionServer = resolvedServer
         remoteSessionServerID = resolvedServer.id
         remoteSessionStatus = .connecting
@@ -1878,7 +1950,8 @@ final class FilePierWorkspaceState: ObservableObject {
 
                 switch result {
                 case .success(let snapshot):
-                    let rememberedWorkspace = self.workspacePreferences.serverWorkspaces[resolvedServer.id]
+                    let latestPreferences = (try? self.workspacePreferenceStore.loadPreferences()) ?? self.workspacePreferences
+                    let rememberedWorkspace = latestPreferences.serverWorkspaces[resolvedServer.id]
                     if let rememberedWorkspace {
                         self.localBrowserSort = rememberedWorkspace.localBrowserSort
                         self.remoteBrowserSort = rememberedWorkspace.remoteBrowserSort
@@ -1900,8 +1973,7 @@ final class FilePierWorkspaceState: ObservableObject {
                     self.selectedRemoteItemID = self.remoteItems.first?.id
                     self.selectedRemoteItemIDs = self.remoteItems.first.map { [$0.id] } ?? []
                     self.remoteSessionStatus = .connected("\(resolvedUsername)@\(resolvedHost)")
-                    self.workspacePreferences.lastConnectedServerID = resolvedServer.id
-                    self.persistWorkspacePreferences()
+                    self.persistWorkspacePreferences(connectedServerID: resolvedServer.id)
                     self.recordSuccessfulConnection(
                         for: resolvedServer,
                         summary: "\(resolvedUsername)@\(resolvedHost)"
@@ -2471,6 +2543,7 @@ final class FilePierWorkspaceState: ObservableObject {
         } catch {
             // Keep in-memory usage even if persistence fails.
         }
+        shareSiteUsage()
     }
 
     private func resolvedPassword(for server: ServerProfile) -> String {
@@ -2667,7 +2740,7 @@ final class FilePierWorkspaceState: ObservableObject {
 
     private func startSavedTransfer(_ id: UUID) {
         guard let saved = savedTransfers[id] else { return }
-        guard isRemoteConnected, let server = sessionServer ?? selectedServer, saved.server.matches(server) else {
+        guard let workspace = transferCoordinator.workspace(for: saved.server, preferring: self) else {
             transferFeedback = TransferFeedback(
                 message: String(localized: "Connect to \(saved.server.name) before resuming this transfer."), status: .failed)
             return
@@ -2676,7 +2749,7 @@ final class FilePierWorkspaceState: ObservableObject {
         restoredTransferIDs.remove(id)
         recentTransfers.removeAll { $0.id == id }
         registerQueuedTransfers([saved])
-        launchSavedTransfer(saved)
+        workspace.launchSavedTransfer(saved)
     }
 
     private func savedTransferHasLocalAccess(_ saved: SavedTransfer) -> Bool {
@@ -4140,6 +4213,9 @@ final class FilePierWorkspaceState: ObservableObject {
             return nil
         }
         try favoritePlaceStore.saveFavoritePlaces(records)
+        for workspace in otherOpenWorkspaces {
+            workspace.places = favorites + Self.defaultPlaces(currentLocalDirectory: workspace.localDirectoryURL)
+        }
     }
 
     private func resetRemoteSession(displayHost: String? = nil) {
@@ -4173,22 +4249,31 @@ final class FilePierWorkspaceState: ObservableObject {
         return true
     }
 
-    private func persistWorkspacePreferences() {
+    private func persistWorkspacePreferences(connectedServerID: UUID? = nil, updateBrowser: Bool = true) {
+        // This read, merge and write all run on the main actor.
+        if let latest = try? workspacePreferenceStore.loadPreferences() {
+            workspacePreferences = latest
+        }
+        if let connectedServerID {
+            workspacePreferences.lastConnectedServerID = connectedServerID
+        }
         workspacePreferences.showsInspector = showsInspector
         workspacePreferences.browserDensity = browserDensity
         workspacePreferences.maxConcurrentTransfers = maxConcurrentTransfers
-        workspacePreferences.localBrowserSort = localBrowserSort
-        workspacePreferences.remoteBrowserSort = remoteBrowserSort
-        let localDirectory = SavedLocalDirectory(url: localDirectoryURL, accessRootURL: localSecurityScopeRootURL)
-        workspacePreferences.lastLocalDirectory = localDirectory
-        if isRemoteConnected, let server = sessionServer {
-            workspacePreferences.serverWorkspaces[server.id] = ServerWorkspacePreferences(
-                localDirectory: localDirectory,
-                remotePath: remoteErrorMessage == nil ? remoteLocation.remotePath
-                    : (workspacePreferences.serverWorkspaces[server.id]?.remotePath ?? server.defaultRemotePath ?? "/"),
-                localBrowserSort: localBrowserSort,
-                remoteBrowserSort: remoteBrowserSort
-            )
+        if updateBrowser {
+            workspacePreferences.localBrowserSort = localBrowserSort
+            workspacePreferences.remoteBrowserSort = remoteBrowserSort
+            let localDirectory = SavedLocalDirectory(url: localDirectoryURL, accessRootURL: localSecurityScopeRootURL)
+            workspacePreferences.lastLocalDirectory = localDirectory
+            if isRemoteConnected, let server = sessionServer {
+                workspacePreferences.serverWorkspaces[server.id] = ServerWorkspacePreferences(
+                    localDirectory: localDirectory,
+                    remotePath: remoteErrorMessage == nil ? remoteLocation.remotePath
+                        : (workspacePreferences.serverWorkspaces[server.id]?.remotePath ?? server.defaultRemotePath ?? "/"),
+                    localBrowserSort: localBrowserSort,
+                    remoteBrowserSort: remoteBrowserSort
+                )
+            }
         }
         do {
             try workspacePreferenceStore.savePreferences(workspacePreferences)

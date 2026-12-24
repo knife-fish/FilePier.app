@@ -112,14 +112,31 @@ enum LocalDragItemCodec {
     }
 }
 
+private struct WorkspaceTransferConflict {
+    let tabs: [WorkspaceTabs.Tab]
+    let open: (WorkspaceTabs.Tab) -> Void
+}
+
+private extension EnvironmentValues {
+    @Entry var workspaceTransferConflict: WorkspaceTransferConflict?
+}
+
 struct FilePierWorkspaceView: View {
     @ObservedObject var state: FilePierWorkspaceState
+    let openSiteInNewTab: (ServerProfile) -> Void
+    let siteConnectionState: (ServerProfile) -> SiteConnectionState
+    let pendingTransferConflicts: [WorkspaceTabs.Tab]
+    let selectTransferConflict: (WorkspaceTabs.Tab.ID) -> Void
+    let onSidebarWidthChange: (CGFloat) -> Void
     @State private var showsQueueRestoration = false
+    @State private var showsTransferConflict = false
 
     var body: some View {
         NavigationSplitView {
-            SidebarView(state: state)
+            SidebarView(state: state, openSiteInNewTab: openSiteInNewTab, connectionState: siteConnectionState)
                 .navigationSplitViewColumnWidth(min: 230, ideal: 260)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { onSidebarWidthChange($0) }
+                .onDisappear { onSidebarWidthChange(0) }
         } detail: {
             VStack(spacing: 0) {
                 if let feedback = state.transferFeedback {
@@ -138,7 +155,21 @@ struct FilePierWorkspaceView: View {
                 }
             }
             .toolbar {
+                if #available(macOS 26.0, *) {
+                    ToolbarSpacer(.flexible, placement: .primaryAction)
+                }
                 ToolbarContentView(state: state)
+                if !state.showsInspector && !pendingTransferConflicts.isEmpty {
+                    ToolbarItem {
+                        Menu {
+                            ForEach(pendingTransferConflicts) { tab in
+                                Button(tab.title) { openTransferConflict(in: tab) }
+                            }
+                        } label: {
+                            Label("Transfer Conflicts", systemImage: "exclamationmark.bubble")
+                        }
+                    }
+                }
             }
             .background(Color(nsColor: .windowBackgroundColor))
             .sheet(item: $state.renameRequest) { request in
@@ -288,14 +319,7 @@ struct FilePierWorkspaceView: View {
             }
             .confirmationDialog(
                 state.transferConflictResolutionRequest?.operationTitle ?? String(localized: "Transfer Conflict"),
-                isPresented: Binding(
-                    get: { state.transferConflictResolutionRequest != nil },
-                    set: { isPresented in
-                        if !isPresented {
-                            state.cancelTransferConflictResolution()
-                        }
-                    }
-                ),
+                isPresented: $showsTransferConflict,
                 presenting: state.transferConflictResolutionRequest
             ) { request in
                 Button("Keep Both") {
@@ -311,6 +335,12 @@ struct FilePierWorkspaceView: View {
                 Text(conflictResolutionMessage(for: request))
             }
         }
+        .environment(\.workspaceTransferConflict, WorkspaceTransferConflict(
+            tabs: pendingTransferConflicts, open: openTransferConflict(in:)
+        ))
+        .onChange(of: state.transferConflictResolutionRequest?.id, initial: true) { _, id in
+            showsTransferConflict = id != nil
+        }
         .onAppear {
             if state.offerSavedTransferQueueRestoration() {
                 showsQueueRestoration = true
@@ -321,6 +351,14 @@ struct FilePierWorkspaceView: View {
             Button("Later", role: .cancel) {}
         } message: {
             Text("Restore the saved transfers from your last session? They will stay paused until you resume them.")
+        }
+    }
+
+    private func openTransferConflict(in tab: WorkspaceTabs.Tab) {
+        if tab.state === state {
+            showsTransferConflict = true
+        } else {
+            selectTransferConflict(tab.id)
         }
     }
 
@@ -494,6 +532,8 @@ private struct TransferFeedbackBanner: View {
 
 private struct SidebarView: View {
     @ObservedObject var state: FilePierWorkspaceState
+    let openSiteInNewTab: (ServerProfile) -> Void
+    let connectionState: (ServerProfile) -> SiteConnectionState
     private static let relativeDateFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .short
@@ -557,7 +597,7 @@ private struct SidebarView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
                                         Text(server.name)
-                                        if state.connectionState(for: server) != .idle {
+                                        if connectionState(server) != .idle {
                                             siteStatusBadge(for: server)
                                         }
                                     }
@@ -581,6 +621,12 @@ private struct SidebarView: View {
                                 state.connectRemoteSession()
                             } label: {
                                 Label("Connect", systemImage: "bolt.horizontal.circle")
+                            }
+
+                            Button {
+                                openSiteInNewTab(server)
+                            } label: {
+                                Label("Connect in New Tab", systemImage: "plus.rectangle")
                             }
 
                             Button {
@@ -651,7 +697,7 @@ private struct SidebarView: View {
     }
 
     private func siteSubtitle(for server: ServerProfile) -> String {
-        switch state.connectionState(for: server) {
+        switch connectionState(server) {
         case .idle:
             if let usage = state.siteUsage(for: server) {
                 let relative = Self.relativeDateFormatter.localizedString(for: usage.lastConnectedAt, relativeTo: Date())
@@ -668,7 +714,7 @@ private struct SidebarView: View {
     }
 
     private func siteSubtitleColor(for server: ServerProfile) -> Color {
-        switch state.connectionState(for: server) {
+        switch connectionState(server) {
         case .failed:
             return .red
         default:
@@ -678,7 +724,7 @@ private struct SidebarView: View {
 
     @ViewBuilder
     private func siteStatusBadge(for server: ServerProfile) -> some View {
-        let status = state.connectionState(for: server)
+        let status = connectionState(server)
         Text(status.label)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(siteStatusColor(for: status))
@@ -1540,6 +1586,7 @@ private struct BusyOverlay: View {
 private struct TransferQueueMenu: View {
     @ObservedObject var state: FilePierWorkspaceState
     @ObservedObject var coordinator: TransferCoordinator
+    @Environment(\.workspaceTransferConflict) private var conflict
     @State private var confirmsRemoval = false
 
     var body: some View {
@@ -1550,6 +1597,14 @@ private struct TransferQueueMenu: View {
                 .disabled(!state.hasResumableTransfers)
             if state.hasSavedQueueToRestore {
                 Button("Restore Queue", systemImage: "arrow.clockwise", action: state.restoreSavedTransferQueue)
+            }
+
+            if let conflict, !conflict.tabs.isEmpty {
+                Menu("Transfer Conflicts") {
+                    ForEach(conflict.tabs) { tab in
+                        Button(tab.title) { conflict.open(tab) }
+                    }
+                }
             }
 
             Divider()
@@ -2977,6 +3032,6 @@ private struct FavoriteRenameSheet: View {
 }
 
 #Preview {
-    FilePierWorkspaceView(state: FilePierWorkspaceState())
+    ContentView()
         .frame(width: 1440, height: 900)
 }

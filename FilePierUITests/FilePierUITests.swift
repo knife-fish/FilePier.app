@@ -29,6 +29,97 @@ final class FilePierUITests: XCTestCase {
     }
 
     @MainActor
+    func testTabShortcutsSelectByPositionAndCloseTheActiveTab() {
+        let app = launchTabWorkspace()
+        let first = app.buttons["workspace-tab-1"]
+        let second = app.buttons["workspace-tab-2"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        let toolbar = app.toolbars.firstMatch
+        XCTAssertTrue(toolbar.buttons["workspace-tab-1"].exists)
+        let inspector = toolbar.buttons["sidebar.right"]
+        XCTAssertTrue(inspector.exists)
+        if #available(macOS 26.0, *) {
+            XCTAssertLessThan(toolbar.frame.maxX - inspector.frame.maxX, 100)
+        }
+
+        app.typeKey("t", modifierFlags: .command)
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        assertSelected(second)
+        app.typeKey("1", modifierFlags: .command)
+        assertSelected(first)
+        app.typeKey("9", modifierFlags: .command)
+        assertSelected(first)
+        app.typeKey("2", modifierFlags: .command)
+        assertSelected(second)
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(second.waitForNonExistence(timeout: 5))
+        assertSelected(first)
+        XCTAssertTrue(app.windows.firstMatch.exists)
+    }
+
+    @MainActor
+    func testTitleBarSupportsInlineRenamingAndTabContextMenu() {
+        let app = launchTabWorkspace()
+
+        let first = app.buttons["workspace-tab-1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertEqual(first.label, "FilePier")
+        first.doubleClick()
+        let name = app.textFields["workspace-inline-tab-name"]
+        XCTAssertFalse(name.exists)
+        app.buttons["workspace-add-tab"].click()
+        XCTAssertTrue(app.buttons["workspace-tab-2"].waitForExistence(timeout: 5))
+        app.typeKey("1", modifierFlags: .command)
+        assertSelected(first)
+
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).rightClick()
+        let menu = app.menus.firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        let closeOtherTabs = app.menuItems.matching(NSPredicate(
+            format: "label IN %@ OR title IN %@",
+            ["Close Other Tabs", "关闭其他标签页"], ["Close Other Tabs", "关闭其他标签页"]
+        )).firstMatch
+        XCTAssertTrue(closeOtherTabs.waitForExistence(timeout: 5))
+        app.typeKey(.escape, modifierFlags: [])
+
+        first.doubleClick()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.click()
+        app.typeKey("a", modifierFlags: .command)
+        name.typeText("Incoming")
+        XCTAssertEqual(name.value as? String, "Incoming")
+        app.typeKey(.return, modifierFlags: [])
+        let incoming = app.buttons.matching(identifier: "workspace-tab-1")
+            .matching(NSPredicate(format: "label == %@", "Incoming")).firstMatch
+        XCTAssertTrue(incoming.waitForExistence(timeout: 5))
+
+        incoming.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).rightClick()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        closeOtherTabs.click()
+        XCTAssertTrue(app.buttons["workspace-tab-2"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(first.label, "FilePier")
+    }
+
+    @MainActor
+    private func launchTabWorkspace() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-testing-fixture", "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        app.activate()
+        if !app.windows.firstMatch.waitForExistence(timeout: 3) {
+            app.typeKey("n", modifierFlags: .command)
+        }
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
+        return app
+    }
+
+    @MainActor
+    private func assertSelected(_ tab: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: tab)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed, file: file, line: line)
+    }
+
+    @MainActor
     func testCommandClickKeepsMultipleFilesSelectedInBothPanes() throws {
         try assertAdditiveSelection(using: .command)
     }
