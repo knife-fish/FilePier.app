@@ -67,6 +67,78 @@ struct WorkspaceRestoreTests {
         #expect(second.remoteItems.map(\.name) == ["zeta.txt", "alpha.txt"])
     }
 
+    @Test func tabsKeepIndependentDirectoriesAndMergeSitePreferences() async throws {
+        let fixture = try RestoreFixture()
+        defer { fixture.removeFiles() }
+        let child = fixture.remote.appendingPathComponent("Inbox", isDirectory: true)
+        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
+        let coordinator = TransferCoordinator(store: fixture.queue)
+        let tabs = WorkspaceTabs { _ in fixture.makeState(coordinator: coordinator) }
+        tabs.registerWorkspaces()
+
+        let first = tabs.active.state
+        first.connectRemoteSession()
+        try await waitUntil { first.isRemoteConnected }
+        tabs.addTab(connectingTo: fixture.server)
+        let second = tabs.active.state
+        try await waitUntil { second.isRemoteConnected }
+        tabs.addTab(connectingTo: fixture.otherServer)
+        let third = tabs.active.state
+        try await waitUntil { third.isRemoteConnected }
+        first.navigateToRemotePath(child.path)
+        try await waitUntil { URL(fileURLWithPath: first.remoteLocation.remotePath).path == child.path }
+        first.setShowsInspector(false)
+
+        tabs.select(at: 0)
+        #expect(tabs.active.state === first)
+        tabs.select(at: 1)
+        #expect(tabs.active.state === second)
+        tabs.select(at: 8)
+        #expect(tabs.active.state === second)
+        #expect(first.isRemoteConnected && third.isRemoteConnected)
+        #expect(URL(fileURLWithPath: second.remoteLocation.remotePath).path == fixture.remote.path)
+        #expect(!second.showsInspector && !third.showsInspector)
+        let preferences = try fixture.preferences.loadPreferences()
+        #expect(preferences.lastConnectedServerID == fixture.otherServer.id)
+        #expect(preferences.serverWorkspaces[fixture.server.id] != nil)
+        #expect(preferences.serverWorkspaces[fixture.otherServer.id] != nil)
+    }
+
+    @Test(arguments: [true, false])
+    func sharedQueueUsesMatchingTabAndSurvivesSourceTabClosure(resumeAll: Bool) async throws {
+        let fixture = try RestoreFixture(delay: 0.04)
+        defer { fixture.removeFiles() }
+        let source = fixture.local.appendingPathComponent("payload.txt")
+        let destination = fixture.remote.appendingPathComponent("payload.txt")
+        let content = Data(repeating: 42, count: 256 * 1024)
+        try content.write(to: source)
+        let transfer = try fixture.savedTransfer(source: source, upload: true)
+        try fixture.queue.saveTransfers([transfer])
+        let coordinator = TransferCoordinator(store: fixture.queue)
+        let tabs = WorkspaceTabs { _ in fixture.makeState(coordinator: coordinator) }
+        tabs.registerWorkspaces()
+
+        let first = tabs.active.state
+        first.restoreSavedTransferQueue()
+        first.selectServer(fixture.server)
+        first.connectRemoteSession()
+        try await waitUntil { first.isRemoteConnected }
+        tabs.addTab(connectingTo: fixture.otherServer)
+        let second = tabs.active.state
+        try await waitUntil { second.isRemoteConnected }
+        if resumeAll {
+            second.resumeAllTransfers()
+        } else {
+            second.resumeTransferActivity(transfer.id)
+        }
+        tabs.close(tabs.tabs[0].id)
+
+        #expect(tabs.active.state === second)
+        #expect(!first.isRemoteConnected)
+        try await waitUntil { second.recentTransfers.first { $0.id == transfer.id }?.status == .completed }
+        #expect(try Data(contentsOf: destination) == content)
+    }
+
     @Test func missingRememberedDirectoriesFallBackToConfiguredFolders() async throws {
         let fixture = try RestoreFixture()
         defer { fixture.removeFiles() }
@@ -333,12 +405,15 @@ private struct RestoreFixture {
         client = TestRemoteClient(remoteRootURL: remote, uploadChunkDelay: delay, downloadChunkDelay: delay)
     }
 
-    func makeState(queue overrideQueue: (any TransferQueueStore)? = nil) -> FilePierWorkspaceState {
+    func makeState(
+        queue overrideQueue: (any TransferQueueStore)? = nil,
+        coordinator: TransferCoordinator? = nil
+    ) -> FilePierWorkspaceState {
         let client = self.client
         return FilePierWorkspaceState(localFileBrowser: LocalFileBrowserService(), remoteClient: client,
             remoteClientFactory: { _, _, _ in RemoteSessionServices(client: client) },
             savedServerStore: servers, workspacePreferenceStore: preferences, transferQueueStore: overrideQueue ?? queue,
-            siteUsageStore: JSONSiteUsageStore(fileURL: root.appendingPathComponent("Usage.json")),
+            transferCoordinator: coordinator, siteUsageStore: JSONSiteUsageStore(fileURL: root.appendingPathComponent("Usage.json")),
             credentialStore: InMemoryServerCredentialStore(), initialLocalDirectoryURL: local, initialRemoteDirectoryURL: remote)
     }
 

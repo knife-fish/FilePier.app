@@ -17,16 +17,6 @@
         }
       }
     },
-    "%@ timed out after %lld seconds." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@超时（%2$lld 秒）。"
-          }
-        }
-      }
-    },
     ".." : {
       "localizations" : {
         "en" : {
@@ -151,6 +141,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@队列（目标：%2$@）："
+          }
+        }
+      }
+    },
+    "%@ timed out after %lld seconds." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@超时（%2$lld 秒）。"
           }
         }
       }
@@ -1000,6 +1000,22 @@
         }
       }
     },
+    "Close %@ Tab" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close %@ Tab"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭“%@”标签页"
+          }
+        }
+      }
+    },
     "Close folder creation without making changes." : {
       "localizations" : {
         "en" : {
@@ -1028,6 +1044,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭重命名而不修改项目名称。"
+          }
+        }
+      }
+    },
+    "Close All Tabs" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭所有标签页"
+          }
+        }
+      }
+    },
+    "Close Other Tabs" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭其他标签页"
+          }
+        }
+      }
+    },
+    "Close Tabs to the Left" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭左侧标签页"
+          }
+        }
+      }
+    },
+    "Close Tabs to the Right" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭右侧标签页"
+          }
+        }
+      }
+    },
+    "Close Tab" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close Tab"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭标签页"
           }
         }
       }
@@ -1184,6 +1256,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拖放上传前请先连接站点。"
+          }
+        }
+      }
+    },
+    "Connect in New Tab" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect in New Tab"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在新标签页中连接"
           }
         }
       }
@@ -3168,6 +3256,22 @@
         }
       }
     },
+    "New Tab" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Tab"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建标签页"
+          }
+        }
+      }
+    },
     "No password is currently saved for this site." : {
       "localizations" : {
         "en" : {
@@ -4328,6 +4432,16 @@
         }
       }
     },
+    "Rename Tab" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名标签页"
+          }
+        }
+      }
+    },
     "Replace" : {
       "localizations" : {
         "en" : {
@@ -4964,6 +5078,22 @@
         }
       }
     },
+    "Select Tab %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select Tab %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换到第 %lld 个标签页"
+          }
+        }
+      }
+    },
     "Select the matching public key file when you want to keep the key pair recorded with this site." : {
       "localizations" : {
         "en" : {
@@ -5384,6 +5514,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接前切换活动远程配置。"
+          }
+        }
+      }
+    },
+    "Tab Name" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签页名称"
+          }
+        }
+      }
+    },
+    "Tabs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabs"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签页"
           }
         }
       }
@@ -5827,6 +5983,7 @@
       }
     },
     "Today" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5902,6 +6059,22 @@
     },
     "Transfer Conflict" : {
       "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "传输冲突"
+          }
+        }
+      }
+    },
+    "Transfer Conflicts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfer Conflicts"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
